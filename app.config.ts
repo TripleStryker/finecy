@@ -5,9 +5,9 @@ const IS_DEV = process.env.APP_VARIANT === 'development';
 export default ({ config }: ConfigContext): ExpoConfig => ({
   ...config,
   name: IS_DEV ? 'Finecy (Dev)' : 'Finecy',
-  slug: 'finecy',
+  slug: 'finency',
   scheme: 'finecy',
-  owner: 'finecy',
+  owner: 'triplestrykers-team',
   version: '0.1.0',
   orientation: 'portrait',
   icon: './assets/images/expo/icon.png',
@@ -33,11 +33,11 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   },
   extra: {
     eas: {
-      projectId: 'e4ed0a17-42b4-4a82-96cc-b35f12f7df3b',
+      projectId: '0abdc1fb-6577-4cd7-a47e-2b2bc3aefadc',
     },
   },
   updates: {
-    url: 'https://u.expo.dev/e4ed0a17-42b4-4a82-96cc-b35f12f7df3b',
+    url: 'https://u.expo.dev/0abdc1fb-6577-4cd7-a47e-2b2bc3aefadc',
   },
   plugins: [
     [
