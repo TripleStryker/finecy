@@ -21,6 +21,11 @@ a local copy, and a walk through the screens in a browser with made-up data.
 - People can make their own categories. Corrections are remembered on the server and applied in the
   app after the scan (`src/lib/categoryMemory.ts`), so `scans.extraction` always holds the scanner's
   own choices.
+- Monthly budgets for all spending or one category (`src/lib/budgets.ts`). A budget holds until it is
+  changed; earlier months keep theirs. Only the current month's can be changed.
+- Spending typed by hand is saved as a receipt with one item. Income is a ledger entry of its own,
+  in euros, and can be changed or deleted.
+- Saving a receipt with the same store, date and total as another one asks first.
 - The look follows the phone's light or dark setting. All colours are in `src/constants/theme.ts`;
   screens use `useTheme()` or `themed()` and never name a colour themselves.
 - A three-step guide opens once per person and phone, and again from Profile.
@@ -43,12 +48,12 @@ a local copy, and a walk through the screens in a browser with made-up data.
 ## Missing
 
 - Password reset, and Google and Apple sign-in.
-- Calendar content, monthly limits, search and offline use.
-- Deleting receipts, trash, receipt expiry, account deletion and removal of abandoned photos.
+- Calendar content, search and offline use.
+- Deleting receipts and hand-typed spending, trash, receipt expiry, account deletion and removal of abandoned photos.
 - The dashboard totals euros only. Receipts in other currencies are counted and mentioned.
 
 ## Checks
 
 - `npm test`, `npm run lint`, `npx tsc --noEmit`
 - `deno test --allow-env --no-lock supabase/tests/scan-receipt.test.ts`
-- `supabase/tests/receipts.sql` and `categories.sql` in a database with the migrations applied (they roll back)
+- `supabase/tests/receipts.sql`, `categories.sql` and `budgets.sql` in a database with the migrations applied (they roll back)

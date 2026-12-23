@@ -1,12 +1,15 @@
 import AmountCard from '@/components/AmountCard';
 import BackButton from '@/components/BackButton';
 import BodyText from '@/components/BodyText';
+import BudgetLink from '@/components/BudgetLink';
 import CategoryBadge from '@/components/CategoryBadge';
 import HeadlineText from '@/components/HeadlineText';
 import SpendingLine from '@/components/SpendingLine';
 import Fonts from '@/constants/Fonts';
 import { themed, useTheme } from '@/constants/theme';
 import { formatDate, formatMonth } from '@/helpers/dates';
+import { canHaveBudget, type Budgets } from '@/lib/budgets';
+import { loadBudgets } from '@/lib/ledger';
 import { shiftMonth } from '@/lib/monthSummary';
 import { loadPurchases } from '@/lib/receipts';
 import {
@@ -45,25 +48,32 @@ export default function SpendingPage() {
   }>();
 
   const [purchases, setPurchases] = useState<Purchase[] | null>(null);
+  const [budgets, setBudgets] = useState<Budgets>(new Map());
+  const [version, setVersion] = useState(0); // goes up when a budget changes
   const [failed, setFailed] = useState(false);
 
   useFocusEffect(
     useCallback(() => {
       let current = true;
 
-      loadPurchases(shiftMonth(month, -1), shiftMonth(month, 1))
-        .then((data) => {
+      Promise.all([
+        loadPurchases(shiftMonth(month, -1), shiftMonth(month, 1)),
+        loadBudgets(month),
+      ])
+        .then(([data, monthBudgets]) => {
           if (!current) return;
 
           setFailed(false);
           setPurchases(data);
+          setBudgets(monthBudgets);
         })
         .catch(() => current && setFailed(true));
 
       return () => {
         current = false;
       };
-    }, [month]),
+      // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [month, version]),
   );
 
   const detail =
@@ -78,6 +88,10 @@ export default function SpendingPage() {
       categories,
     );
   const hasGroups = !!detail && detail.groups.length > 0;
+  // A budget covers a whole category, not one place or its unsorted items.
+  const hasBudget =
+    !place && canHaveBudget(category) && !!categories.get(category);
+  const budget = hasBudget ? budgets.get(category) : undefined;
   const name = selectionName(category, categories);
 
   const open = (params: { category?: string; place?: string }) =>
@@ -124,7 +138,16 @@ export default function SpendingPage() {
               month={month}
               spent={detail.spent}
               before={before.spent}
+              budget={budget}
             />
+            {hasBudget && (
+              <BudgetLink
+                month={month}
+                categoryId={category}
+                budget={budget}
+                onSaved={() => setVersion(version + 1)}
+              />
+            )}
           </View>
 
           {hasGroups && (

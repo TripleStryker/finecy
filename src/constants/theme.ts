@@ -15,6 +15,7 @@ const light = {
   onHero: IVORY,
   onHeroMuted: '#C2D0C8',
   heroTrack: '#3E6157',
+  onHeroProblem: '#F2B8A0',
 
   /** Cards, fields and the tab bar. */
   surface: '#FFFFFF',
@@ -48,6 +49,7 @@ const dark: Theme = {
   onHero: '#F4F1E9',
   onHeroMuted: '#ABB8AE',
   heroTrack: '#41584D',
+  onHeroProblem: '#F2B8A0',
 
   surface: '#1C2822',
   raised: '#2B3A32',

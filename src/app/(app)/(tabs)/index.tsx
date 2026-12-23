@@ -1,23 +1,26 @@
 import AmountCard from '@/components/AmountCard';
 import BodyText from '@/components/BodyText';
+import BudgetLink, { BudgetSheet } from '@/components/BudgetLink';
 import Button from '@/components/Button';
 import CategoryBadge from '@/components/CategoryBadge';
+import CategoryPicker from '@/components/receipts/CategoryPicker';
 import ReceiptLine from '@/components/ReceiptLine';
 import SpendingLine from '@/components/SpendingLine';
 import Wordmark from '@/components/Wordmark';
 import Fonts from '@/constants/Fonts';
 import { themed, useTheme } from '@/constants/theme';
-import { formatMonth, toCalendarDate } from '@/helpers/dates';
+import { formatDate, formatMonth, toCalendarDate } from '@/helpers/dates';
 import { hasSeenWelcome } from '@/helpers/welcome';
+import { spentOn, type Budgets } from '@/lib/budgets';
+import { loadBudgets, loadEntries } from '@/lib/ledger';
 import { formatMoney } from '@/lib/money';
 import {
+  incomeIn,
   monthOf,
   shiftMonth,
   summarizeMonth,
-  type LedgerEntry,
 } from '@/lib/monthSummary';
 import { savingHint } from '@/lib/savingHint';
-import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/providers/AuthProvider';
 import { useCategories } from '@/providers/CategoriesProvider';
 import Ionicons from '@expo/vector-icons/Ionicons';
@@ -26,11 +29,7 @@ import { useCallback, useState } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-type HomeEntry = LedgerEntry & {
-  merchant: string;
-  amount_minor: number;
-  receipts: { id: string } | null;
-};
+type HomeEntry = Awaited<ReturnType<typeof loadEntries>>[number];
 
 export default function HomePage() {
   const insets = useSafeAreaInsets();
@@ -41,31 +40,34 @@ export default function HomePage() {
 
   const [month, setMonth] = useState(() => monthOf(toCalendarDate(new Date())));
   const [entries, setEntries] = useState<HomeEntry[] | null>(null);
+  const [budgets, setBudgets] = useState<Budgets>(new Map());
+  const [version, setVersion] = useState(0); // goes up when a budget changes
+  const [choosing, setChoosing] = useState(false);
+  const [budgetFor, setBudgetFor] = useState<string | null>(null);
   const [failed, setFailed] = useState(false);
 
   useFocusEffect(
     useCallback(() => {
       let current = true;
 
-      supabase
-        .from('transactions')
-        .select(
-          'kind, currency, purchase_date, merchant, amount_minor, receipts(id), transaction_allocations(category_id, amount_minor)',
-        )
-        .gte('purchase_date', `${shiftMonth(month, -1)}-01`)
-        .lt('purchase_date', `${shiftMonth(month, 1)}-01`)
-        .order('purchase_date', { ascending: false })
-        .then(({ data, error }) => {
+      Promise.all([
+        loadEntries(shiftMonth(month, -1), shiftMonth(month, 1)),
+        loadBudgets(month),
+      ])
+        .then(([data, monthBudgets]) => {
           if (!current) return;
 
-          setFailed(!!error);
+          setFailed(false);
           setEntries(data);
-        });
+          setBudgets(monthBudgets);
+        })
+        .catch(() => current && setFailed(true));
 
       return () => {
         current = false;
       };
-    }, [month]),
+      // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [month, version]),
   );
 
   if (session && !hasSeenWelcome(session.user.id)) {
@@ -84,6 +86,15 @@ export default function HomePage() {
   const recent = (entries ?? [])
     .filter((entry) => monthOf(entry.purchase_date) === month && entry.receipts)
     .slice(0, 3);
+
+  const income = entries && incomeIn(entries, month);
+  const isThisMonth = month === monthOf(toCalendarDate(new Date()));
+  const categoryBudgets = [...budgets].flatMap(([id, budget]) =>
+    id && entries && !categories.get(id)?.archived
+      ? [{ id, budget, spent: spentOn(entries, month, id, categories) }]
+      : [],
+  );
+  const reload = () => setVersion(version + 1);
 
   const openCategory = (category: string) =>
     router.push({ pathname: '/spending', params: { month, category } });
@@ -126,6 +137,7 @@ export default function HomePage() {
         month={month}
         spent={summary && summary.spent}
         before={before && before.spent}
+        budget={budgets.get(null)}
       />
 
       <Button
@@ -135,11 +147,74 @@ export default function HomePage() {
         onPress={() => router.push('/scanInvoice')}
       />
 
+      <Button
+        text="Add by hand"
+        icon="add"
+        kind="outline"
+        style={{ marginTop: 10 }}
+        onPress={() => router.push('/entry')}
+      />
+
       {failed && (
         <BodyText style={styles.hint}>
           Your spending could not be loaded. Check your connection and open this
           page again.
         </BodyText>
+      )}
+
+      {entries && (isThisMonth || categoryBudgets.length > 0) && (
+        <BodyText style={styles.section}>Monthly budgets</BodyText>
+      )}
+
+      {categoryBudgets.map(({ id, budget, spent }) => (
+        <SpendingLine
+          key={id}
+          icon={<CategoryBadge id={id} />}
+          label={categories.name(id)}
+          spent={spent}
+          budget={budget}
+          onPress={() => openCategory(id)}
+        />
+      ))}
+
+      {entries && isThisMonth && (
+        <>
+          <BudgetLink
+            month={month}
+            categoryId={null}
+            budget={budgets.get(null)}
+            onSaved={reload}
+          />
+          <Pressable
+            style={styles.link}
+            accessibilityRole="button"
+            onPress={() => setChoosing(true)}
+          >
+            <BodyText style={styles.linkText}>
+              Set a budget for one category
+            </BodyText>
+          </Pressable>
+        </>
+      )}
+
+      {choosing && (
+        <CategoryPicker
+          forBudget
+          onChoose={(id) => {
+            setChoosing(false);
+            setBudgetFor(id);
+          }}
+        />
+      )}
+
+      {budgetFor && (
+        <BudgetSheet
+          month={month}
+          categoryId={budgetFor}
+          budget={budgets.get(budgetFor)}
+          onSaved={reload}
+          onClose={() => setBudgetFor(null)}
+        />
       )}
 
       {summary?.categories.length === 0 && (
@@ -191,6 +266,28 @@ export default function HomePage() {
         </BodyText>
       )}
 
+      {!!income?.entries.length && summary && (
+        <>
+          <BodyText style={styles.section}>Income</BodyText>
+          {income.entries.map((entry) => (
+            <SpendingLine
+              key={entry.id}
+              label={entry.merchant}
+              details={formatDate(entry.purchase_date)}
+              spent={entry.amount_minor}
+              onPress={() =>
+                router.push({ pathname: '/entry', params: { id: entry.id } })
+              }
+            />
+          ))}
+          <BodyText style={styles.hint}>
+            {income.total >= summary.spent
+              ? `${formatMoney(income.total - summary.spent, 'EUR')} of your income is left after spending.`
+              : `You spent ${formatMoney(summary.spent - income.total, 'EUR')} more than your income.`}
+          </BodyText>
+        </>
+      )}
+
       {recent.length > 0 && (
         <BodyText style={styles.section}>Recent receipts</BodyText>
       )}
@@ -198,11 +295,7 @@ export default function HomePage() {
       {recent.map(
         (entry) =>
           entry.receipts && (
-            <ReceiptLine
-              key={entry.receipts.id}
-              id={entry.receipts.id}
-              entry={entry}
-            />
+            <ReceiptLine key={entry.id} id={entry.receipts.id} entry={entry} />
           ),
       )}
     </ScrollView>
@@ -222,6 +315,12 @@ const useStyles = themed((theme) => ({
   arrow: { padding: 11 },
   month: { fontSize: 17, fontFamily: Fonts.Inter600 },
   hint: { color: theme.muted, fontSize: 15, lineHeight: 22, marginTop: 14 },
+  link: { paddingVertical: 10, alignSelf: 'flex-start' },
+  linkText: {
+    color: theme.active,
+    fontSize: 16,
+    fontFamily: Fonts.Inter600,
+  },
   saving: {
     flexDirection: 'row',
     alignItems: 'center',

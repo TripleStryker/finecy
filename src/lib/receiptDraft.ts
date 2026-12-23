@@ -64,6 +64,24 @@ export const emptyDraft = (id: string): ReceiptDraft => ({
   items: [newItem('0')],
 });
 
+/** Spending typed by hand is a receipt with one item, so it can be opened and split up later. */
+export const simpleDraft = (
+  id: string,
+  spending: { name: string; date: string; amount: number; categoryId: string },
+): ReceiptDraft => ({
+  ...emptyDraft(id),
+  merchant: spending.name,
+  date: spending.date,
+  total: formatAmount(spending.amount),
+  items: [
+    newItem('0', {
+      title: spending.name,
+      amount: formatAmount(spending.amount),
+      categoryId: spending.categoryId,
+    }),
+  ],
+});
+
 const sum = (amounts: number[]) => amounts.reduce((a, b) => a + b, 0);
 
 export function draftFromScan(id: string, scan: Extraction): ReceiptDraft {

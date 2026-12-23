@@ -2,7 +2,7 @@ import BackButton from '@/components/BackButton';
 import BodyText from '@/components/BodyText';
 import CategoryBadge from '@/components/CategoryBadge';
 import HeadlineText from '@/components/HeadlineText';
-import NameSheet from '@/components/NameSheet';
+import FieldSheet from '@/components/FieldSheet';
 import Fonts from '@/constants/Fonts';
 import { themed, useTheme } from '@/constants/theme';
 import type { Category } from '@/lib/categoryIndex';
@@ -172,7 +172,7 @@ export default function CategoriesPage() {
       ))}
 
       {editing && (
-        <NameSheet
+        <FieldSheet
           title={
             editing.category
               ? `Rename ${editing.category.name}`

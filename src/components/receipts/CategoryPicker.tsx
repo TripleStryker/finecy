@@ -1,17 +1,25 @@
 import BodyText from '@/components/BodyText';
 import CategoryBadge from '@/components/CategoryBadge';
-import NameSheet from '@/components/NameSheet';
+import FieldSheet from '@/components/FieldSheet';
 import Sheet from '@/components/receipts/Sheet';
 import { themed, useTheme } from '@/constants/theme';
+import { canHaveBudget } from '@/lib/budgets';
 import { saveCategory } from '@/lib/receipts';
 import { useCategories } from '@/providers/CategoriesProvider';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useState } from 'react';
 import { Pressable, ScrollView, useWindowDimensions } from 'react-native';
 
-type CategoryPickerProps = { onChoose: (id: string | null) => void };
+type CategoryPickerProps = {
+  onChoose: (id: string | null) => void;
+  /** For a budget, a main category stands for everything in it. */
+  forBudget?: boolean;
+};
 
-export default function CategoryPicker({ onChoose }: CategoryPickerProps) {
+export default function CategoryPicker({
+  onChoose,
+  forBudget = false,
+}: CategoryPickerProps) {
   const theme = useTheme();
   const styles = useStyles();
   const { height } = useWindowDimensions();
@@ -22,14 +30,15 @@ export default function CategoryPicker({ onChoose }: CategoryPickerProps) {
   const mainName = main && categories.name(main);
   const options = main
     ? [
+        ...(forBudget ? [{ id: main, name: `All of ${mainName}` }] : []),
         ...categories.children(main),
-        { id: main, name: `${mainName}, not sorted` },
+        ...(forBudget ? [] : [{ id: main, name: `${mainName}, not sorted` }]),
       ]
-    : categories.mains;
+    : categories.mains.filter(({ id }) => !forBudget || canHaveBudget(id));
 
   if (creating) {
     return (
-      <NameSheet
+      <FieldSheet
         title={mainName ? `New group in ${mainName}` : 'New category'}
         action="Create and use"
         onClose={() => setCreating(false)}

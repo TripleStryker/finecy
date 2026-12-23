@@ -66,3 +66,21 @@ export function summarizeMonth(
     otherCurrencies: inMonth.length - euro.length,
   };
 }
+
+/** Money that came in during a month. Refunds are not income; they lower the spending instead. */
+export function incomeIn<T extends LedgerEntry & { amount_minor: number }>(
+  entries: T[],
+  month: string,
+) {
+  const income = entries.filter(
+    (entry) =>
+      entry.kind === 'income' &&
+      entry.currency === 'EUR' &&
+      monthOf(entry.purchase_date) === month,
+  );
+
+  return {
+    entries: income,
+    total: income.reduce((sum, entry) => sum + entry.amount_minor, 0),
+  };
+}

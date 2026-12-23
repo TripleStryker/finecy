@@ -23,14 +23,15 @@ const MESSAGES: Record<string, string> = {
   version_conflict:
     'This receipt was changed somewhere else. Open it again to see the latest version.',
   total_mismatch: 'The items do not add up to the total.',
-  date_out_of_range: 'Check the purchase date.',
+  date_out_of_range: 'Check the date.',
+  amount_out_of_range: 'Check the amount.',
   category_not_allowed: 'That category was removed. Please choose another one.',
   name_taken: 'You already have a category with this name.',
   bad_name: 'Enter a name of up to 40 characters.',
   too_many_categories: 'You have reached the limit of 200 categories.',
 };
 
-const messageFor = (code: string, fallback: string) =>
+export const messageFor = (code: string, fallback: string) =>
   Object.entries(MESSAGES).find(([known]) => code.includes(known))?.[1] ??
   fallback;
 

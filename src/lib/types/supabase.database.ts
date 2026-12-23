@@ -22,6 +22,18 @@ export type Database = {
         Update: never;
         Relationships: [];
       };
+      budgets: {
+        Row: {
+          amount_minor: number | null;
+          category_id: string | null;
+          from_month: string;
+          updated_at: string;
+          user_id: string;
+        };
+        Insert: never;
+        Update: never;
+        Relationships: [];
+      };
       category_memory: {
         Row: {
           always: boolean;
@@ -186,6 +198,24 @@ export type Database = {
         };
         Returns: string;
       };
+      save_budget: {
+        Args: {
+          p_category_id: string | null;
+          p_month: string;
+          p_amount_minor: number | null;
+        };
+        Returns: undefined;
+      };
+      save_income: {
+        Args: {
+          p_id: string;
+          p_source: string;
+          p_date: string;
+          p_amount_minor: number;
+        };
+        Returns: undefined;
+      };
+      delete_income: { Args: { p_id: string }; Returns: undefined };
       remember_categories: { Args: { p_entries: Json }; Returns: undefined };
     };
     Enums: {

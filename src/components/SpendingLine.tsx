@@ -14,6 +14,8 @@ type SpendingLineProps = {
   spent: number;
   /** Its part of the page's total, from 0 to 1. Draws a bar. */
   share?: number;
+  /** Shows how much of this budget is used, instead of `share` and `details`. */
+  budget?: number;
   refunds?: { amount: number; date: string }[];
   icon?: ReactNode;
   onPress?: () => void;
@@ -33,12 +35,21 @@ export default function SpendingLine({
   details,
   spent,
   share,
+  budget,
   refunds = [],
   icon,
   onPress,
 }: SpendingLineProps) {
   const theme = useTheme();
   const styles = useStyles();
+
+  const left = budget === undefined ? 0 : budget - spent;
+  const isOver = left < 0;
+  const hint =
+    budget === undefined
+      ? details
+      : `${formatMoney(Math.abs(left), 'EUR')} ${isOver ? 'over' : 'left'}`;
+  const bar = budget === undefined ? share : spent / budget;
 
   return (
     <Pressable
@@ -57,16 +68,27 @@ export default function SpendingLine({
           <View style={styles.row}>
             <View style={{ flex: 1 }}>
               <BodyText style={{ fontSize: 17 }}>{label}</BodyText>
-              {details && <BodyText style={styles.hint}>{details}</BodyText>}
+              {hint && (
+                <BodyText
+                  style={[styles.hint, isOver && { color: theme.problem }]}
+                >
+                  {hint}
+                </BodyText>
+              )}
             </View>
 
             <BodyText style={styles.amount}>
               {formatMoney(spent, 'EUR')}
+              {budget !== undefined && ` / ${formatMoney(budget, 'EUR')}`}
             </BodyText>
           </View>
 
-          {share !== undefined && share > 0 && (
-            <Bar share={share} color={theme.active} track={theme.track} />
+          {bar !== undefined && (bar > 0 || budget !== undefined) && (
+            <Bar
+              share={bar}
+              color={isOver ? theme.problem : theme.active}
+              track={theme.track}
+            />
           )}
         </View>
 
