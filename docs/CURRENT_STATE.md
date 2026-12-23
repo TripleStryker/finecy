@@ -21,8 +21,12 @@ a local copy, and a walk through the screens in a browser with made-up data.
 
 - A real receipt read by OpenAI, and the photo upload and photo link against the online project.
 - The new screens and the camera on a phone.
-- Until `20261223150000_receipts_and_ledger.sql` is applied and `scan-receipt` is deployed
-  with an `OPENAI_API_KEY` secret, saving and scanning do not work online.
+- Scanning needs an `OPENAI_API_KEY` secret in the Supabase project.
+
+## Online
+
+- Both migrations are applied, and `supabase/tests/receipts.sql` passed there.
+- `scan-receipt` version 1 is deployed. It has not handled a real request yet.
 
 ## Missing
 
