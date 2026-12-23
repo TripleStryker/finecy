@@ -1,22 +1,33 @@
+import type IconProps from '@/svg/types/IconProps';
 import CartIcon from '@/svg/icons/CartIcon';
 import FolderIcon from '@/svg/icons/FolderIcon';
 import FoodIcon from '@/svg/icons/FoodIcon';
 import HeartIcon from '@/svg/icons/HeartIcon';
 import SmileyIcon from '@/svg/icons/SmileyIcon';
 import TransportIcon from '@/svg/icons/TransportIcon';
+import Ionicons from '@expo/vector-icons/Ionicons';
+import type { ComponentProps, ComponentType } from 'react';
+import { mainCategory } from '../../supabase/functions/scan-receipt/categories';
 
-// The built-in categories. The ids match the categories table.
-export const CATEGORIES = [
-  { id: 'food', name: 'Food', color: '#FF8902', Icon: FoodIcon },
-  { id: 'transport', name: 'Transport', color: '#005CD4', Icon: TransportIcon },
-  { id: 'health', name: 'Health', color: '#D13241', Icon: HeartIcon },
-  { id: 'shopping', name: 'Shopping', color: '#0B6E4A', Icon: CartIcon },
-  { id: 'leisure', name: 'Leisure', color: '#FE580C', Icon: SmileyIcon },
-  { id: 'deposits', name: 'Deposits', color: '#0E7490', Icon: FolderIcon },
-  { id: 'other', name: 'Other', color: '#666F76', Icon: FolderIcon },
-  { id: 'adjustment', name: 'Adjustment', color: '#475467', Icon: FolderIcon },
-];
+const ionicon = (name: ComponentProps<typeof Ionicons>['name']) =>
+  function CategoryIonicon({ size, color }: IconProps) {
+    return <Ionicons name={name} size={size} color={color} />;
+  };
 
-export const categoryById = (id: string) =>
-  CATEGORIES.find((category) => category.id === id) ??
-  CATEGORIES.find((category) => category.id === 'other')!;
+// How each main category looks. Subcategories look like the category they belong to.
+const LOOKS: Record<string, { color: string; Icon: ComponentType<IconProps> }> =
+  {
+    food: { color: '#0B6E4A', Icon: ionicon('basket-outline') },
+    food_delivery: { color: '#FF8902', Icon: ionicon('bicycle') },
+    eating_out: { color: '#B54708', Icon: FoodIcon },
+    transport: { color: '#005CD4', Icon: TransportIcon },
+    health: { color: '#D13241', Icon: HeartIcon },
+    shopping: { color: '#7A5AF8', Icon: CartIcon },
+    leisure: { color: '#FE580C', Icon: SmileyIcon },
+    deposits: { color: '#0E7490', Icon: FolderIcon },
+    other: { color: '#666F76', Icon: FolderIcon },
+    adjustment: { color: '#475467', Icon: FolderIcon },
+  };
+
+export const categoryLook = (id: string) =>
+  LOOKS[mainCategory(id)] ?? LOOKS.other;

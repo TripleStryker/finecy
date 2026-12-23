@@ -1,32 +1,23 @@
 import BodyText from '@/components/BodyText';
 import CategoryBadge from '@/components/CategoryBadge';
 import HeadlineText from '@/components/HeadlineText';
-import { categoryById } from '@/constants/categories';
+import SpendingLine from '@/components/SpendingLine';
 import Fonts from '@/constants/Fonts';
-import { formatDate, formatMonth, toCalendarDate } from '@/helpers/dates';
+import { formatMonth, toCalendarDate } from '@/helpers/dates';
 import { formatMoney } from '@/lib/money';
 import {
   monthOf,
   shiftMonth,
   summarizeMonth,
-  type CategoryTotal,
   type LedgerEntry,
 } from '@/lib/monthSummary';
 import { supabase } from '@/lib/supabase';
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { useFocusEffect } from 'expo-router';
+import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-
-const explainNegative = ({ refunds }: CategoryTotal) => {
-  const list = refunds.map(
-    ({ amount, date }) =>
-      `${formatMoney(amount, 'EUR')} back on ${formatDate(date)}`,
-  );
-
-  return `Below zero because you got ${list.join(' and ')}. You don’t owe anything.`;
-};
+import { categoryName } from '../../../../supabase/functions/scan-receipt/categories';
 
 export default function DashboardPage() {
   const insets = useSafeAreaInsets();
@@ -112,23 +103,19 @@ export default function DashboardPage() {
       )}
 
       {summary?.categories.map((category) => (
-        <View key={category.categoryId} style={{ marginBottom: 16 }}>
-          <View style={styles.row}>
-            <CategoryBadge id={category.categoryId} />
-
-            <BodyText style={styles.name}>
-              {categoryById(category.categoryId).name}
-            </BodyText>
-
-            <BodyText style={styles.amount}>
-              {formatMoney(category.spent, 'EUR')}
-            </BodyText>
-          </View>
-
-          {category.spent < 0 && category.refunds.length > 0 && (
-            <BodyText style={styles.hint}>{explainNegative(category)}</BodyText>
-          )}
-        </View>
+        <SpendingLine
+          key={category.categoryId}
+          icon={<CategoryBadge id={category.categoryId} />}
+          label={categoryName(category.categoryId)}
+          spent={category.spent}
+          refunds={category.refunds}
+          onPress={() =>
+            router.push({
+              pathname: '/spending',
+              params: { month, category: category.categoryId },
+            })
+          }
+        />
       ))}
 
       {!!summary?.otherCurrencies && (
@@ -153,8 +140,5 @@ const styles = StyleSheet.create({
   month: { fontSize: 18, fontFamily: Fonts.Inter700 },
   label: { color: '#666F76', fontSize: 16 },
   total: { fontSize: 36, fontFamily: Fonts.Inter700, marginBottom: 24 },
-  row: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  name: { fontSize: 18, flex: 1 },
-  amount: { fontSize: 18, fontFamily: Fonts.Inter700 },
   hint: { color: '#666F76', fontSize: 15, marginTop: 8 },
 });

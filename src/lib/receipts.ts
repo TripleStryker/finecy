@@ -94,6 +94,21 @@ export async function listReceipts() {
   return data;
 }
 
+/** Everything bought from the first month up to, but not including, the last one. */
+export async function loadPurchases(fromMonth: string, untilMonth: string) {
+  const { data, error } = await supabase
+    .from('transactions')
+    .select(
+      'kind, currency, purchase_date, merchant, receipts(id, receipt_items(title, amount_minor, category_id, omitted))',
+    )
+    .gte('purchase_date', `${fromMonth}-01`)
+    .lt('purchase_date', `${untilMonth}-01`);
+
+  if (error) throw error;
+
+  return data;
+}
+
 export async function loadReceipt(id: string): Promise<ReceiptDraft> {
   const { data, error } = await supabase
     .from('receipts')

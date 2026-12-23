@@ -1,7 +1,13 @@
 // Example numbers (M1, R7 and so on) refer to "Finecy money rules: worked examples".
 import assert from 'node:assert/strict';
+import { readdirSync, readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { allocate, formatAmount, parseAmount } from '../src/lib/money.ts';
+import {
+  placeKey,
+  selectionName,
+  spendingDetail,
+} from '../src/lib/spending.ts';
 import { shiftMonth, summarizeMonth } from '../src/lib/monthSummary.ts';
 import {
   draftFromScan,
@@ -11,7 +17,12 @@ import {
   savePayload,
 } from '../src/lib/receiptDraft.ts';
 import {
+  ALL_CATEGORIES,
+  mainCategory,
+} from '../supabase/functions/scan-receipt/categories.ts';
+import {
   checkExtraction,
+  EXTRACTION_SCHEMA,
   imageType,
 } from '../supabase/functions/scan-receipt/extraction.ts';
 
@@ -247,4 +258,142 @@ test('an item typed by hand needs a category before saving', () => {
   draft.items[0].categoryId = 'food';
   draft.items.push(newItem('1', { omitted: true }));
   assert.equal(savePayload(draft)?.items[0].category_id, 'food');
+});
+
+test('the app, scanner and database use the same categories', () => {
+  const folder = 'supabase/migrations/';
+  const sql = readdirSync(folder)
+    .map((file) => readFileSync(folder + file, 'utf8'))
+    .join('\n');
+
+  for (const { id, name, parentId } of ALL_CATEGORIES) {
+    if (parentId) assert.equal(mainCategory(parentId), parentId, id);
+    assert.ok(
+      sql.includes(
+        `('${id}', ${parentId ? `'${parentId}'` : 'null'}, '${name}')`,
+      ) ||
+        sql.includes(`('${id}', '${name}')`) ||
+        sql.includes(`set name = '${name}' where id = '${id}'`),
+      id,
+    );
+  }
+
+  const allowed =
+    EXTRACTION_SCHEMA.properties.items.items.properties.category.enum;
+  assert.ok(allowed.includes('sweets') && allowed.includes('food_delivery'));
+  assert.ok(!allowed.includes('adjustment'));
+});
+
+test('spending opens from a category to groups, places and products', () => {
+  const buy = (
+    id: string,
+    merchant: string,
+    purchase_date: string,
+    lines: [string, number, string, boolean?][],
+    currency = 'EUR',
+  ) => ({
+    kind: 'expense',
+    currency,
+    purchase_date,
+    merchant,
+    receipts: {
+      id,
+      receipt_items: lines.map(
+        ([title, amount_minor, category_id, omitted = false]) => ({
+          title,
+          amount_minor,
+          category_id,
+          omitted,
+        }),
+      ),
+    },
+  });
+  const purchases = [
+    buy('1', 'Rimi', '2026-12-01', [
+      ['Kalev chocolate', 300, 'sweets'],
+      ['Crisps', 250, 'snacks'],
+      ['Carrots', 100, 'vegetables'],
+      ['Washing powder', 900, 'household'],
+      ['Mistake', 5000, 'sweets', true],
+    ]),
+    buy('2', 'RIMI OÜ', '2026-12-09', [
+      ['kalev  Chocolate', 320, 'sweets'],
+      ['Something', 80, 'food'],
+      ['Chocolate returned', -100, 'sweets'],
+    ]),
+    buy('3', 'Kebaboom', '2026-12-22', [['Kebab', 2000, 'food_delivery']]),
+    buy('4', 'Pizza', '2026-12-20', [['Pizza', 1200, 'food_delivery']]),
+    buy('5', 'Rimi', '2026-11-30', [['Candy', 999, 'sweets']]),
+    buy('6', 'ICA', '2026-12-05', [['Godis', 999, 'sweets']], 'SEK'),
+  ];
+  const total = (rows: { spent: number }[]) =>
+    rows.reduce((sum, row) => sum + row.spent, 0);
+  const brief = (rows: { label: string; spent: number }[]) =>
+    rows.map(({ label, spent }) => [label, spent]);
+
+  const groceries = spendingDetail(purchases, '2026-12', 'food');
+  assert.equal(groceries.spent, 950);
+  assert.deepEqual(brief(groceries.groups), [
+    ['Sweets', 520],
+    ['Snacks and crisps', 250],
+    ['Vegetables', 100],
+    ['Not sorted', 80],
+  ]);
+  for (const rows of [
+    groceries.groups,
+    groceries.places,
+    groceries.products,
+    groceries.receipts,
+  ]) {
+    assert.equal(total(rows), 950);
+  }
+  assert.equal(groceries.places.length, 1);
+
+  const sweets = spendingDetail(purchases, '2026-12', 'sweets');
+  assert.deepEqual(brief(sweets.products), [
+    ['kalev  Chocolate', 620],
+    ['Chocolate returned', -100],
+  ]);
+  assert.equal(sweets.products[0].count, 2);
+  assert.deepEqual(sweets.products[1].refunds, [
+    { amount: 100, date: '2026-12-09' },
+  ]);
+
+  const unsorted = groceries.groups[3].id;
+  assert.equal(spendingDetail(purchases, '2026-12', unsorted).spent, 80);
+  assert.equal(selectionName(unsorted), 'Groceries, not sorted');
+
+  const delivery = spendingDetail(purchases, '2026-12', 'food_delivery');
+  assert.deepEqual(brief(delivery.places), [
+    ['Kebaboom', 2000],
+    ['Pizza', 1200],
+  ]);
+  assert.deepEqual(delivery.groups, []);
+  const kebab = spendingDetail(
+    purchases,
+    '2026-12',
+    'food_delivery',
+    'kebaboom',
+  );
+  assert.equal(kebab.spent, 2000);
+  assert.deepEqual(
+    kebab.receipts.map(({ id }) => id),
+    ['3'],
+  );
+  assert.equal(placeKey('KEBABOOM OÜ'), placeKey(' Kebaboom '));
+  assert.equal(placeKey('OÜ'), 'oü');
+
+  // The dashboard line and the page it opens must agree.
+  const month = summarizeMonth(
+    purchases.map((purchase) => ({
+      ...purchase,
+      transaction_allocations: purchase.receipts.receipt_items
+        .filter((item) => !item.omitted)
+        .map((item) => ({ ...item, amount_minor: -item.amount_minor })),
+    })),
+    '2026-12',
+  );
+  for (const { categoryId, spent } of month.categories) {
+    assert.equal(spendingDetail(purchases, '2026-12', categoryId).spent, spent);
+  }
 });

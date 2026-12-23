@@ -16,6 +16,8 @@ a local copy, and a walk through the screens in a browser with made-up data.
 - Correcting every field, item, amount and category. The items must add up to the total before saving.
 - Saving is safe to repeat: the same receipt is never counted twice.
 - Receipt list, reopening a receipt, and a monthly dashboard that refreshes after saving.
+- Spending opens from a category to item groups, places, products and receipts. The category list
+  is `supabase/functions/scan-receipt/categories.ts`.
 - The scanner identifies the user from their sign-in, and limits scans per user and per day.
 
 ## Not checked yet
@@ -25,8 +27,9 @@ a local copy, and a walk through the screens in a browser with made-up data.
 
 ## Online
 
-- Both migrations are applied, and `supabase/tests/receipts.sql` passed there.
-- `scan-receipt` version 1 is deployed. It read a first real, one-item receipt correctly.
+- All migrations are applied. `supabase/tests/receipts.sql` passed there before subcategories were added,
+  and passes on a local copy with them.
+- `scan-receipt` is deployed. Before subcategories were added, it read a first real, one-item receipt correctly.
 
 ## Missing
 

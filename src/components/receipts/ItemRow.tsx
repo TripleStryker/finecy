@@ -1,10 +1,10 @@
 import BodyText from '@/components/BodyText';
 import CategoryBadge from '@/components/CategoryBadge';
-import { categoryById } from '@/constants/categories';
 import Fonts from '@/constants/Fonts';
 import type { DraftItem } from '@/lib/receiptDraft';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { Pressable, StyleSheet, TextInput, View } from 'react-native';
+import { categoryName } from '../../../supabase/functions/scan-receipt/categories';
 
 type ItemRowProps = {
   item: DraftItem;
@@ -18,7 +18,7 @@ export default function ItemRow({
   onChooseCategory,
 }: ItemRowProps) {
   const category = item.categoryId
-    ? categoryById(item.categoryId).name
+    ? categoryName(item.categoryId)
     : 'Choose a category';
   const quantity =
     item.quantity &&

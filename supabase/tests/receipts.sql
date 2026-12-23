@@ -90,5 +90,21 @@ begin
   assert public.begin_scan(a, s, 'h1', 'p', 2, 3) -> 'extraction' = '{"x":1}', 'finished scan is not paid for twice';
 end $$;
 reset role;
+do $$ declare
+  a uuid := '00000000-0000-4000-8000-00000000000a';
+  bad record;
+begin
+  insert into public.categories (id, user_id, parent_id, name) values ('a-candy', a, 'food', 'Candy');
+  for bad in select * from (values ('third level', 'sweets'), ('another person', 'b-private'), ('itself', 'x')) v (why, parent) loop
+    begin
+      insert into public.categories (id, user_id, parent_id, name) values ('x', a, bad.parent, 'x');
+      raise exception 'allowed: %', bad.why using errcode = 'P0099';
+    exception when sqlstate '22023' then null; end;
+  end loop;
+  begin
+    update public.categories set parent_id = 'other' where id = 'food';
+    raise exception 'moved a category that has subcategories' using errcode = 'P0099';
+  exception when sqlstate '22023' then null; end;
+end $$;
 rollback;
 select 'all receipt checks passed' as result;

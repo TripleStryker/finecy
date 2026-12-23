@@ -1,15 +1,10 @@
 // What the model must return, and the checks applied to it. No network or Deno code here,
 // so the app can share the type and Node can run the tests.
+import { ALL_CATEGORIES } from './categories.ts';
 
-export const SCAN_CATEGORIES = [
-  'food',
-  'transport',
-  'health',
-  'shopping',
-  'leisure',
-  'other',
-  'deposits',
-] as const;
+const CHOICES = ALL_CATEGORIES.filter((category) => category.hint);
+
+export const SCAN_CATEGORIES = CHOICES.map((category) => category.id);
 
 export type ExtractedItem = {
   title: string | null;
@@ -18,7 +13,7 @@ export type ExtractedItem = {
   unit_price: string | null;
   net_amount: string | null;
   discount: string | null;
-  category: (typeof SCAN_CATEGORIES)[number];
+  category: string;
 };
 
 // Unknown values stay null. Amounts are exact decimal text, never floating-point numbers.
@@ -50,7 +45,11 @@ Amounts are text with a dot as the decimal mark and no currency sign, for exampl
   - net_amount: the line amount after that line's own discount. discount: that line's discount, as a positive amount.
   - A line such as "2 x 1.50" belongs to the product beside it. For weighed goods, quantity is the weight.
   - A bottle deposit is its own item with category "deposits". Returned bottles and refunds have a negative net_amount.
-  - category: food (food, drink, eating out), transport, health (medicine, care), shopping (household, clothes, electronics, toiletries), leisure, deposits, or other if unsure.`;
+  - category: the most specific fitting id from the list below. Judge by what the product is, not by the store.
+  - On a receipt for ready-to-eat meals, every line gets the same category, including drinks, packaging, delivery and service fees: food_delivery for takeaway or delivery, eating_out if served there. If unsure which, use food_delivery for kebab, pizza, burger and similar places and eating_out for others. Bottle deposits stay deposits.
+
+Categories:
+${CHOICES.map(({ id, hint }) => `- ${id}: ${hint}`).join('\n')}`;
 
 const nullableText = { type: ['string', 'null'] };
 
