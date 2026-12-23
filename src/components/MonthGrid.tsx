@@ -9,6 +9,7 @@ import {
   type CalendarDay,
 } from '@/lib/calendar';
 import { formatMoney } from '@/lib/money';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { Pressable, View } from 'react-native';
 
 const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
@@ -18,6 +19,8 @@ type MonthGridProps = {
   days: Map<string, CalendarDay<unknown>>;
   /** Expected expenses that wait for a decision, in euro cents per date. */
   expected: Map<string, number>;
+  /** Due dates that were paid on another day. */
+  settled: Set<string>;
   today: string;
   chosen: string | null;
   onChoose: (date: string) => void;
@@ -28,6 +31,7 @@ export default function MonthGrid({
   month,
   days,
   expected,
+  settled,
   today,
   chosen,
   onChoose,
@@ -42,12 +46,15 @@ export default function MonthGrid({
     const { spent = 0, income = 0 } = days.get(date) ?? {};
     const waiting = expected.get(date) ?? 0;
     const { background, text } = theme.shades[shades.get(date) ?? 0];
+    const isSettled = settled.has(date);
+    const isEmpty = spent === 0 && waiting === 0;
     const color = date > today ? theme.muted : text;
     const label = [
       formatDay(date, today),
       spent !== 0 ? `${formatMoney(spent, 'EUR')} spent` : 'nothing spent',
       income > 0 && `${formatMoney(income, 'EUR')} income`,
       waiting > 0 && `${formatMoney(waiting, 'EUR')} expected`,
+      isSettled && 'an expected expense was paid on another day',
     ];
 
     return (
@@ -65,13 +72,25 @@ export default function MonthGrid({
           >
             {Number(date.slice(8))}
           </BodyText>
-          <BodyText
-            style={[styles.amount, { color }]}
-            numberOfLines={1}
-            adjustsFontSizeToFit
-          >
-            {spent !== 0 || waiting > 0 ? shortAmount(spent || waiting) : ' '}
-          </BodyText>
+          {isSettled && isEmpty ? (
+            <Ionicons name="checkmark" size={18} color={theme.active} />
+          ) : (
+            <BodyText
+              style={[styles.amount, { color }]}
+              numberOfLines={1}
+              adjustsFontSizeToFit
+            >
+              {isEmpty ? ' ' : shortAmount(spent || waiting)}
+            </BodyText>
+          )}
+          {isSettled && !isEmpty && (
+            <Ionicons
+              name="checkmark"
+              size={13}
+              color={color}
+              style={styles.tick}
+            />
+          )}
           {waiting > 0 && (
             <View style={[styles.waiting, { borderColor: text }]} />
           )}
@@ -141,6 +160,7 @@ const useStyles = themed((theme) => ({
   number: { fontSize: 12, opacity: 0.8 },
   today: { textDecorationLine: 'underline', fontFamily: Fonts.Inter600 },
   amount: { fontSize: 15, fontFamily: Fonts.Inter600 },
+  tick: { position: 'absolute', top: 3, left: 3 },
   income: {
     position: 'absolute',
     top: 4,

@@ -34,6 +34,13 @@ export type Database = {
             referencedRelation: 'bills';
             referencedColumns: ['id'];
           },
+          {
+            foreignKeyName: 'bill_marks_receipt_id_fkey';
+            columns: ['receipt_id'];
+            isOneToOne: false;
+            referencedRelation: 'receipts';
+            referencedColumns: ['id'];
+          },
         ];
       };
       bills: {
@@ -263,6 +270,10 @@ export type Database = {
       };
       skip_bill: {
         Args: { p_bill_id: string; p_due_on: string; p_skipped: boolean };
+        Returns: undefined;
+      };
+      undo_bill_payment: {
+        Args: { p_bill_id: string; p_due_on: string };
         Returns: undefined;
       };
       discard_scan: { Args: { p_id: string }; Returns: string | null };

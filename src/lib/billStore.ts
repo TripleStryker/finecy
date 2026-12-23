@@ -9,13 +9,23 @@ export async function loadBills(): Promise<Bill[]> {
   const { data, error } = await supabase
     .from('bills')
     .select(
-      'id, name, amount_minor, category_id, every, starts_on, bill_marks(due_on, receipt_id)',
+      'id, name, amount_minor, category_id, every, starts_on, bill_marks(due_on, receipt_id, receipts(transactions(purchase_date, amount_minor)))',
     )
     .order('created_at');
 
   if (error) throw error;
 
-  return data.map((bill) => ({ ...bill, every: bill.every as Every }));
+  return data.map((bill) => ({
+    ...bill,
+    every: bill.every as Every,
+    bill_marks: bill.bill_marks.map(({ receipts: receipt, ...mark }) => ({
+      ...mark,
+      payment: receipt && {
+        date: receipt.transactions.purchase_date,
+        amount: 0 - receipt.transactions.amount_minor,
+      },
+    })),
+  }));
 }
 
 /** Adds an expected expense, or changes the one with that id. */
@@ -49,6 +59,16 @@ export async function acceptBill(
     p_bill_id: billId,
     p_due_on: due,
     p_receipt: payload,
+  });
+
+  check(error);
+}
+
+/** Removes the spending of an accepted due date, which then waits for a decision again. */
+export async function undoPayment(billId: string, due: string) {
+  const { error } = await supabase.rpc('undo_bill_payment', {
+    p_bill_id: billId,
+    p_due_on: due,
   });
 
   check(error);

@@ -81,10 +81,11 @@ export default function EntryForm({
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}
     >
       <ScrollView
+        style={{ marginTop: insets.top }}
         keyboardShouldPersistTaps="handled"
         contentContainerStyle={{
           padding: 22,
-          paddingTop: insets.top + 12,
+          paddingTop: 12,
           paddingBottom: insets.bottom + 32,
           gap: 12,
         }}

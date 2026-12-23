@@ -7,6 +7,7 @@ import ItemRow from '@/components/receipts/ItemRow';
 import MemoryPrompt from '@/components/receipts/MemoryPrompt';
 import Fonts from '@/constants/Fonts';
 import { themed, useTheme } from '@/constants/theme';
+import { sayDone } from '@/helpers/notify';
 import { formatDate } from '@/helpers/dates';
 import { declinePlace, lessonsFrom } from '@/lib/categoryMemory';
 import { formatAmount, formatMoney } from '@/lib/money';
@@ -126,7 +127,7 @@ export default function ReceiptPage() {
       if (draft.scanId) await discardScan(draft.scanId);
 
       dropLocalDraft(userId);
-      Toast.show({ type: 'success', text1: 'Receipt removed' });
+      sayDone('Receipt removed');
       goBack();
     } catch (error) {
       Toast.show({
@@ -169,15 +170,15 @@ export default function ReceiptPage() {
         () => false,
       );
 
-      Toast.show({
-        type: remembered ? 'success' : 'warn',
-        text1: 'Receipt saved',
-        text2: !remembered
+      sayDone(
+        'Receipt saved',
+        !remembered
           ? 'Your category choices could not be remembered this time.'
           : lessons.some((lesson) => lesson.category_id)
             ? 'Your category choices are remembered.'
             : undefined,
-      });
+        remembered ? 'success' : 'warn',
+      );
       router.dismissTo('/overview');
     } catch (error) {
       Toast.show({

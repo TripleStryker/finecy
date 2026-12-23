@@ -13,10 +13,18 @@ export type Bill = {
   every: Every;
   starts_on: string;
   /** Due dates already decided: accepted with a receipt, or skipped without one. */
-  bill_marks: { due_on: string; receipt_id: string | null }[];
+  bill_marks: {
+    due_on: string;
+    receipt_id: string | null;
+    /** When and how much was really paid. The money counts on that day, not on the due date. */
+    payment?: { date: string; amount: number } | null;
+  }[];
 };
 
 export type Due = { bill: Bill; date: string };
+
+/** A due date that was paid. `date` is the due date, `paidOn` the day the money counts. */
+export type Paid = Due & { receiptId: string; paidOn: string; amount: number };
 
 export const EVERY: { id: Every; name: string; label: string }[] = [
   { id: 'week', name: 'Week', label: 'Every week' },
@@ -78,6 +86,30 @@ export const skippedIn = (bills: Bill[], month: string): Due[] =>
         .map(({ due_on: date }) => ({ bill, date })),
     )
     .sort(byDate);
+
+/** Everything that was paid, by its receipt. */
+export const paymentsOf = (bills: Bill[]) =>
+  new Map<string, Paid>(
+    bills.flatMap((bill) =>
+      bill.bill_marks.flatMap(
+        ({ due_on: date, receipt_id: receiptId, payment }) =>
+          receiptId && payment
+            ? [
+                [
+                  receiptId,
+                  {
+                    bill,
+                    date,
+                    receiptId,
+                    paidOn: payment.date,
+                    amount: payment.amount,
+                  },
+                ] as const,
+              ]
+            : [],
+      ),
+    ),
+  );
 
 /** Everything due by today that waits for a decision, from this month and the two before it. */
 export const waitingNow = (bills: Bill[], today: string) =>

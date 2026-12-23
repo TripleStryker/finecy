@@ -4,19 +4,27 @@ import DueCard from '@/components/DueCard';
 import HeadlineText from '@/components/HeadlineText';
 import MonthGrid from '@/components/MonthGrid';
 import MonthSwitcher from '@/components/MonthSwitcher';
+import PaidCard from '@/components/PaidCard';
 import CategoryPicker from '@/components/receipts/CategoryPicker';
 import SpendingLine from '@/components/SpendingLine';
 import SuggestionCard from '@/components/SuggestionCard';
 import Fonts from '@/constants/Fonts';
 import { themed, useTheme } from '@/constants/theme';
-import { formatDay, formatMonth, toCalendarDate } from '@/helpers/dates';
+import {
+  formatDay,
+  formatDayShort,
+  formatMonth,
+  toCalendarDate,
+} from '@/helpers/dates';
 import {
   openIn,
+  paymentsOf,
   skippedIn,
   suggestBills,
   waitingNow,
   type Bill,
   type Due,
+  type Paid,
 } from '@/lib/bills';
 import { declineBill, declinedBills, loadBills } from '@/lib/billStore';
 import { daysIn, daysWithoutSpending } from '@/lib/calendar';
@@ -91,6 +99,12 @@ export default function CalendarPage() {
     setChosen(next === monthOf(today) ? today : null);
   };
 
+  const goTo = (date: string) => {
+    if (monthOf(date) !== month) changeMonth(monthOf(date));
+
+    setChosen(date);
+  };
+
   const days = daysIn(entries ?? [], month, category, categories);
   const spent = [...days.values()].reduce((sum, day) => sum + day.spent, 0);
   const without = daysWithoutSpending(days, month, today);
@@ -114,6 +128,15 @@ export default function CalendarPage() {
   const onDay = ({ date }: Due) => date === chosen;
   const openToday = open.filter(onDay);
   const skippedToday = skippedIn(bills, month).filter(isShown).filter(onDay);
+  const payments = paymentsOf(bills);
+  // Paid earlier or later than planned, so the money is on another day than the due date.
+  const paidElsewhere = [...payments.values()].filter(
+    (paid) =>
+      paid.paidOn !== paid.date &&
+      monthOf(paid.date) === month &&
+      isShown(paid),
+  );
+  const settledToday = paidElsewhere.filter(onDay);
   const waiting = isThisMonth
     ? waitingNow(bills, today).filter((due) => isShown(due) && !onDay(due))
     : [];
@@ -133,15 +156,24 @@ export default function CalendarPage() {
       onChanged={reload}
     />
   );
+  const paidCard = (paid: Paid, onOpen: () => void) => (
+    <PaidCard
+      key={`${paid.bill.id}${paid.date}`}
+      paid={paid}
+      today={today}
+      onOpen={onOpen}
+      onChanged={reload}
+    />
+  );
   const day = chosen ? days.get(chosen) : undefined;
   const name = category && categories.name(category);
 
   return (
     <ScrollView
-      style={{ backgroundColor: theme.background }}
+      style={{ marginTop: insets.top }}
       contentContainerStyle={{
         padding: 22,
-        paddingTop: insets.top + 18,
+        paddingTop: 18,
         paddingBottom: 32,
       }}
     >
@@ -176,6 +208,7 @@ export default function CalendarPage() {
         month={month}
         days={days}
         expected={expected}
+        settled={new Set(paidElsewhere.map(({ date }) => date))}
         today={today}
         chosen={chosen}
         onChoose={setChosen}
@@ -188,16 +221,22 @@ export default function CalendarPage() {
         </BodyText>
       )}
 
-      {entries && !failed && (month <= monthOf(today) || stillExpected > 0) && (
-        <BodyText style={styles.hint}>
-          {month <= monthOf(today) &&
-            `${formatMoney(spent, 'EUR')} ${name ? `on ${name} ` : ''}in ${formatMonth(month)}, and ${without} ${without === 1 ? 'day' : 'days'} without spending${name ? ' on it' : ''}. `}
-          {stillExpected > 0 &&
-            `${formatMoney(stillExpected, 'EUR')} more is expected, in the squares with a dashed edge. `}
-          Amounts are in whole euros
-          {category ? '' : ', and a gold dot marks income'}.
-        </BodyText>
-      )}
+      {entries &&
+        !failed &&
+        (month <= monthOf(today) ||
+          stillExpected > 0 ||
+          paidElsewhere.length > 0) && (
+          <BodyText style={styles.hint}>
+            {month <= monthOf(today) &&
+              `${formatMoney(spent, 'EUR')} ${name ? `on ${name} ` : ''}in ${formatMonth(month)}, and ${without} ${without === 1 ? 'day' : 'days'} without spending${name ? ' on it' : ''}. `}
+            {stillExpected > 0 &&
+              `${formatMoney(stillExpected, 'EUR')} more is expected, in the squares with a dashed edge. `}
+            {paidElsewhere.length > 0 &&
+              'A tick marks an expected expense that was paid on another day. '}
+            Amounts are in whole euros
+            {category ? '' : ', and a gold dot marks income'}.
+          </BodyText>
+        )}
 
       {other.length > 0 && (
         <BodyText style={styles.hint}>
@@ -224,21 +263,50 @@ export default function CalendarPage() {
           {openToday.map((due) => dueCard(due))}
           {skippedToday.map((due) => dueCard(due, true))}
 
-          {day?.entries.map(({ entry, amount }) => (
-            <SpendingLine
-              key={entry.id}
-              label={entry.merchant}
-              details={entry.kind === 'income' ? 'Income' : undefined}
-              spent={amount}
-              onPress={() => openEntry(entry)}
-            />
-          ))}
+          {settledToday.map((paid) => paidCard(paid, () => goTo(paid.paidOn)))}
 
-          {!day && openToday.length + skippedToday.length === 0 && (
-            <BodyText style={[styles.hint, { marginTop: 6 }]}>
-              {name ? `Nothing for ${name}.` : 'Nothing on this day.'}
-            </BodyText>
-          )}
+          {day?.entries.map(({ entry, amount }) => {
+            const paid = entry.receipts && payments.get(entry.receipts.id);
+
+            if (paid && paid.date === chosen) {
+              return paidCard({ ...paid, amount }, () => openEntry(entry));
+            }
+
+            return (
+              <View key={entry.id}>
+                <SpendingLine
+                  label={entry.merchant}
+                  details={entry.kind === 'income' ? 'Income' : undefined}
+                  spent={amount}
+                  onPress={() => openEntry(entry)}
+                />
+                {paid && (
+                  <Pressable
+                    style={styles.planned}
+                    accessibilityRole="button"
+                    onPress={() => goTo(paid.date)}
+                  >
+                    <BodyText style={styles.link}>
+                      For {formatDayShort(paid.date, today)}
+                    </BodyText>
+                    <Ionicons
+                      name="arrow-forward"
+                      size={15}
+                      color={theme.active}
+                    />
+                  </Pressable>
+                )}
+              </View>
+            );
+          })}
+
+          {!day &&
+            openToday.length + skippedToday.length + settledToday.length ===
+              0 && (
+              <BodyText style={[styles.hint, { marginTop: 6 }]}>
+                {name ? `Nothing for ${name}.` : 'Nothing on this day.'}
+              </BodyText>
+            )}
 
           <Button
             text={
@@ -326,6 +394,15 @@ const useStyles = themed((theme) => ({
   },
   chipText: { fontSize: 15, fontFamily: Fonts.Inter600, flexShrink: 1 },
   link: { color: theme.active, fontSize: 15, fontFamily: Fonts.Inter600 },
+  planned: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    alignSelf: 'flex-start',
+    gap: 6,
+    minHeight: 44,
+    marginTop: -8,
+    paddingRight: 12,
+  },
   hint: { color: theme.muted, fontSize: 15, lineHeight: 22, marginTop: 14 },
   heading: {
     flexDirection: 'row',

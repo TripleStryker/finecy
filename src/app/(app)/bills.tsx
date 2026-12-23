@@ -50,10 +50,10 @@ export default function BillsPage() {
 
   return (
     <ScrollView
-      style={{ backgroundColor: theme.background }}
+      style={{ marginTop: insets.top }}
       contentContainerStyle={{
         padding: 22,
-        paddingTop: insets.top + 12,
+        paddingTop: 12,
         paddingBottom: insets.bottom + 32,
       }}
     >

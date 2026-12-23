@@ -110,10 +110,10 @@ export default function HomePage() {
 
   return (
     <ScrollView
-      style={{ backgroundColor: theme.background }}
+      style={{ marginTop: insets.top }}
       contentContainerStyle={{
         padding: 22,
-        paddingTop: insets.top + 18,
+        paddingTop: 18,
         paddingBottom: 32,
       }}
     >

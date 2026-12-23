@@ -33,6 +33,9 @@ a local copy, and a walk through the screens in a browser with made-up data.
 - Expected expenses come back every week, month or year (`src/lib/bills.ts`). Each due date waits in the
   calendar until it is added, changed or skipped; only then does it count. Three regular payments of
   about the same amount at one place are suggested. Declined suggestions are remembered on the phone only.
+- Money counts once, on the day it was paid. A due date paid on another day shows a tick and links to the
+  payment, and the payment links back. Undoing removes the spending (`undo_bill_payment`).
+- Say that something worked with `sayDone()` from `src/helpers/notify.ts`; it appears above the tabs.
 - Questions use the app's own dialog: `useDialog()` from `src/providers/DialogProvider.tsx`, not `Alert`.
 - The look follows the phone's light or dark setting. All colours are in `src/constants/theme.ts`;
   screens use `useTheme()` or `themed()` and never name a colour themselves.

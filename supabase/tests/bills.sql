@@ -42,8 +42,17 @@ begin
   perform public.skip_bill(rent, current_date, true);
   assert (select receipt_id is not null from public.bill_marks), 'skipping does not touch an accepted one';
 
+  perform public.save_receipt(pg_temp.rent('10000000-0000-4000-8000-000000000009'));
+  perform public.accept_bill(rent, current_date + 60, pg_temp.rent('10000000-0000-4000-8000-000000000004'));
+  perform public.undo_bill_payment(rent, current_date + 60);
+  perform public.undo_bill_payment(rent, current_date + 60); -- a repeated tap does nothing
+  assert (select count(*) = 2 and bool_and(id::text not like '%4') from public.receipts)
+    and (select count(*) from public.transactions) = 2, 'only that payment is removed';
+  assert (select count(*) from public.bill_marks) = 1, 'its due date waits again';
+
   perform public.skip_bill(rent, current_date + 30, true);
   perform public.skip_bill(rent, current_date + 30, true);
+  perform public.undo_bill_payment(rent, current_date + 30);
   assert (select count(*) from public.bill_marks) = 2;
   perform public.skip_bill(rent, current_date + 30, false);
   assert (select count(*) from public.bill_marks) = 1;
@@ -57,6 +66,7 @@ do $$ declare rent uuid := '30000000-0000-4000-8000-000000000001'; begin
   perform pg_temp.fails(format('select public.skip_bill(%L, current_date, true)', rent), 'not_found');
   perform pg_temp.fails(format('select public.accept_bill(%L, current_date, pg_temp.rent(%L))', rent,
     '10000000-0000-4000-8000-000000000003'), 'not_found');
+  perform pg_temp.fails(format('select public.undo_bill_payment(%L, current_date)', rent), 'not_found');
   perform public.delete_bill(rent);
 end $$;
 
@@ -65,7 +75,7 @@ do $$ begin
   assert (select count(*) from public.bills) = 1, 'another person cannot delete it';
   perform public.delete_bill('30000000-0000-4000-8000-000000000001');
   assert (select count(*) from public.bills) = 0 and (select count(*) from public.bill_marks) = 0;
-  assert (select count(*) from public.receipts) = 1, 'accepted spending stays';
+  assert (select count(*) from public.receipts) = 2, 'accepted spending stays';
   perform public.save_bill('30000000-0000-4000-8000-000000000002', 'Sport', 1500, 'leisure', 'week', current_date);
 end $$;
 
@@ -74,6 +84,7 @@ do $$ begin
   perform pg_temp.fails('select public.save_bill(gen_random_uuid(), ''x'', 1, ''other'', ''week'', current_date)', 'permission denied');
   perform pg_temp.fails('select public.accept_bill(gen_random_uuid(), current_date, ''{}'')', 'permission denied');
   perform pg_temp.fails('select public.skip_bill(gen_random_uuid(), current_date, true)', 'permission denied');
+  perform pg_temp.fails('select public.undo_bill_payment(gen_random_uuid(), current_date)', 'permission denied');
   perform pg_temp.fails('select public.delete_bill(gen_random_uuid())', 'permission denied');
 end $$;
 reset role;

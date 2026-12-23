@@ -4,6 +4,7 @@ import {
   dueDates,
   nextDue,
   openIn,
+  paymentsOf,
   skippedIn,
   suggestBills,
   waitingNow,
@@ -84,6 +85,32 @@ test('a decision settles one due date and leaves the others', () => {
     'accepted is not skipped',
   );
   assert.equal(nextDue(rent, '2026-12-23'), '2027-02-05');
+});
+
+test('a payment made early keeps its own day and its due date', () => {
+  const sport = bill({
+    every: 'week',
+    starts_on: '2026-12-30',
+    bill_marks: [
+      {
+        due_on: '2026-12-30',
+        receipt_id: 'r',
+        payment: { date: '2026-12-23', amount: 500 },
+      },
+      { due_on: '2027-01-06', receipt_id: null, payment: null },
+    ],
+  });
+  const paid = paymentsOf([sport]);
+
+  assert.equal(paid.size, 1, 'a skipped date is not a payment');
+  assert.deepEqual(paid.get('r'), {
+    bill: sport,
+    date: '2026-12-30',
+    receiptId: 'r',
+    paidOn: '2026-12-23',
+    amount: 500,
+  });
+  assert.deepEqual(openIn([sport], '2026-12'), []);
 });
 
 test('regular payments of about the same amount are suggested', () => {

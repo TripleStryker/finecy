@@ -6,7 +6,7 @@ import CategoryBadge from '@/components/CategoryBadge';
 import HeadlineText from '@/components/HeadlineText';
 import SpendingLine from '@/components/SpendingLine';
 import Fonts from '@/constants/Fonts';
-import { themed, useTheme } from '@/constants/theme';
+import { themed } from '@/constants/theme';
 import { formatDate, formatMonth } from '@/helpers/dates';
 import { canHaveBudget, type Budgets } from '@/lib/budgets';
 import { loadBudgets } from '@/lib/ledger';
@@ -38,7 +38,6 @@ function Section({ title, children }: PropsWithChildren<{ title: string }>) {
 /** One category in one month, and optionally one place: from groups down to products. */
 export default function SpendingPage() {
   const insets = useSafeAreaInsets();
-  const theme = useTheme();
   const styles = useStyles();
   const { categories } = useCategories();
   const { month, category, place } = useLocalSearchParams<{
@@ -110,10 +109,10 @@ export default function SpendingPage() {
 
   return (
     <ScrollView
-      style={{ backgroundColor: theme.background }}
+      style={{ marginTop: insets.top }}
       contentContainerStyle={{
         padding: 22,
-        paddingTop: insets.top + 12,
+        paddingTop: 12,
         paddingBottom: insets.bottom + 32,
       }}
     >

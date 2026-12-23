@@ -1,9 +1,10 @@
 import BodyText from '@/components/BodyText';
 import Button from '@/components/Button';
 import CategoryBadge from '@/components/CategoryBadge';
+import PaidOnSheet from '@/components/PaidOnSheet';
 import Fonts from '@/constants/Fonts';
 import { themed } from '@/constants/theme';
-import { formatDay } from '@/helpers/dates';
+import { formatDay, formatDayShort } from '@/helpers/dates';
 import { useWork } from '@/helpers/useWork';
 import { describeEvery, type Due } from '@/lib/bills';
 import { acceptBill, skipBill } from '@/lib/billStore';
@@ -38,6 +39,7 @@ export default function DueCard({
   const { categories } = useCategories();
   const [id] = useState(newId); // the same for every tap, so it is never added twice
   const { busy, run } = useWork(onChanged);
+  const [askingDate, setAskingDate] = useState(false);
   const isEarly = date > today;
 
   const skip = (skipped: boolean) =>
@@ -49,12 +51,12 @@ export default function DueCard({
         : 'It is expected again';
     });
 
-  const accept = (evenIfSaved = false) =>
+  const accept = (paidOn: string, evenIfSaved = false) =>
     run('Saving', async () => {
       const payload = savePayload(
         simpleDraft(id, {
           name: bill.name,
-          date: isEarly ? today : date,
+          date: paidOn,
           amount: bill.amount_minor,
           categoryId: bill.category_id,
         }),
@@ -68,7 +70,10 @@ export default function DueCard({
           message: `Saved spending has the same name, date and amount as ${bill.name}. Adding it too would count the money twice.`,
           actions: [
             { text: 'Don’t add it again', onPress: () => skip(true) },
-            { text: 'It’s different, add it', onPress: () => accept(true) },
+            {
+              text: 'It’s different, add it',
+              onPress: () => accept(paidOn, true),
+            },
           ],
         });
 
@@ -77,7 +82,9 @@ export default function DueCard({
 
       await acceptBill(bill.id, date, payload);
 
-      return `${bill.name} added to ${categories.name(bill.category_id)}`;
+      return paidOn === date
+        ? `${bill.name} added to ${categories.name(bill.category_id)}`
+        : `${bill.name} paid on ${formatDayShort(paidOn, today)}`;
     });
 
   return (
@@ -116,7 +123,7 @@ export default function DueCard({
             kind={isEarly ? 'outline' : 'gold'}
             style={styles.add}
             disabled={!!busy}
-            onPress={() => accept()}
+            onPress={() => (isEarly ? setAskingDate(true) : accept(date))}
           />
           <Pressable
             style={styles.link}
@@ -140,6 +147,18 @@ export default function DueCard({
             <BodyText style={styles.linkText}>Skip</BodyText>
           </Pressable>
         </View>
+      )}
+
+      {askingDate && (
+        <PaidOnSheet
+          due={{ bill, date }}
+          today={today}
+          onClose={() => setAskingDate(false)}
+          onChoose={(paidOn) => {
+            setAskingDate(false);
+            accept(paidOn);
+          }}
+        />
       )}
     </View>
   );

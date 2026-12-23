@@ -16,6 +16,16 @@ const MONTHS =
 export const formatMonth = (month: string) =>
   `${MONTHS[Number(month.slice(5, 7)) - 1]} ${month.slice(0, 4)}`;
 
+/** A day in the middle of a sentence: "23 December", with the year when it is another one. */
+export function formatDayShort(
+  date: string,
+  today = toCalendarDate(new Date()),
+) {
+  const day = `${Number(date.slice(8))} ${formatMonth(date)}`;
+
+  return date.slice(0, 4) === today.slice(0, 4) ? day.slice(0, -5) : day;
+}
+
 const DAYS = 'Sunday Monday Tuesday Wednesday Thursday Friday Saturday'.split(
   ' ',
 );

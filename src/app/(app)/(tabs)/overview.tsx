@@ -76,8 +76,8 @@ export default function OverviewPage() {
   return (
     <>
       <SectionList
-        style={{ backgroundColor: theme.background }}
-        contentContainerStyle={{ padding: 22, paddingTop: insets.top + 18 }}
+        style={{ marginTop: insets.top }}
+        contentContainerStyle={{ padding: 22, paddingTop: 18 }}
         sections={sections}
         keyExtractor={(receipt) => receipt.id}
         stickySectionHeadersEnabled={false}

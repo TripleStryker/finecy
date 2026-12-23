@@ -44,11 +44,11 @@ export default function WelcomePage() {
 
   return (
     <ScrollView
-      style={{ backgroundColor: theme.background }}
+      style={{ marginTop: insets.top }}
       contentContainerStyle={{
         flexGrow: 1,
         padding: 22,
-        paddingTop: insets.top + 18,
+        paddingTop: 18,
         paddingBottom: insets.bottom + 22,
       }}
     >

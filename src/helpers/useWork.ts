@@ -1,3 +1,4 @@
+import { sayDone } from '@/helpers/notify';
 import { useState } from 'react';
 import { Toast } from 'toastify-react-native';
 
@@ -17,7 +18,7 @@ export function useWork(onDone: () => void, initial = '') {
       const done = await work();
 
       if (done) {
-        Toast.show({ type: 'success', text1: done });
+        sayDone(done);
         onDone();
       }
     } catch (error) {
