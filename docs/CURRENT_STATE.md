@@ -30,9 +30,8 @@ a local copy, and a walk through the screens in a browser with made-up data.
 
 ## Online
 
-- All migrations are applied except `20261223160500_own_categories_and_memory.sql`. Until it is, own
-  categories and remembered corrections do not work online. The deployed scanner does not offer own
-  categories yet either. `supabase/tests/receipts.sql` passed there before subcategories were added,
+- All migrations are applied, and the deployed scanner matches this branch. `supabase/tests/categories.sql`
+  passed online. `supabase/tests/receipts.sql` passed there before subcategories were added,
   and passes on a local copy with them.
 - `scan-receipt` is deployed. Before subcategories were added, it read a first real, one-item receipt correctly.
 
