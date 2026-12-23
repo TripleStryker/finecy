@@ -30,6 +30,9 @@ a local copy, and a walk through the screens in a browser with made-up data.
 - The receipt list is grouped by date or by shop, and can show one shop (`src/lib/receiptList.ts`).
 - The calendar shows each day's spending, shaded by rank within the month, and can show one category
   (`src/lib/calendar.ts`). A chosen day lists its entries and can get a new one by hand.
+- Expected expenses come back every week, month or year (`src/lib/bills.ts`). Each due date waits in the
+  calendar until it is added, changed or skipped; only then does it count. Three regular payments of
+  about the same amount at one place are suggested. Declined suggestions are remembered on the phone only.
 - Questions use the app's own dialog: `useDialog()` from `src/providers/DialogProvider.tsx`, not `Alert`.
 - The look follows the phone's light or dark setting. All colours are in `src/constants/theme.ts`;
   screens use `useTheme()` or `themed()` and never name a colour themselves.
@@ -53,7 +56,7 @@ a local copy, and a walk through the screens in a browser with made-up data.
 ## Missing
 
 - Password reset, and Google and Apple sign-in.
-- Upcoming bills, search and offline use.
+- Search and offline use.
 - Deleting receipts and hand-typed spending, trash, receipt expiry, account deletion and removal of abandoned photos.
 - The dashboard totals euros only. Receipts in other currencies are counted and mentioned.
 
@@ -61,5 +64,5 @@ a local copy, and a walk through the screens in a browser with made-up data.
 
 - `npm test`, `npm run lint`, `npx tsc --noEmit`
 - `deno test --allow-env --no-lock supabase/tests/scan-receipt.test.ts`
-- `supabase/tests/receipts.sql`, `categories.sql` and `budgets.sql` in a database with the migrations applied (they roll back).
+- `supabase/tests/receipts.sql`, `categories.sql`, `budgets.sql` and `bills.sql` in a database with the migrations applied (they roll back).
   `discard.sql` runs only on a local copy

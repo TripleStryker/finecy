@@ -2,7 +2,8 @@ import { budgetsIn } from './budgets';
 import { messageFor } from './receipts';
 import { supabase } from './supabase';
 
-const check = (error: { message: string } | null) => {
+/** Turns a refusal from the database into a message for the person. */
+export const check = (error: { message: string } | null) => {
   if (error) {
     throw new Error(
       messageFor(error.message, 'Check your connection and try again.'),

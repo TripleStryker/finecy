@@ -12,6 +12,8 @@ import Fonts from '@/constants/Fonts';
 import { themed, useTheme } from '@/constants/theme';
 import { formatDate, formatMonth, toCalendarDate } from '@/helpers/dates';
 import { hasSeenWelcome } from '@/helpers/welcome';
+import { waitingNow, type Bill } from '@/lib/bills';
+import { loadBills } from '@/lib/billStore';
 import { spentOn, type Budgets } from '@/lib/budgets';
 import { loadBudgets, loadEntries } from '@/lib/ledger';
 import { formatMoney } from '@/lib/money';
@@ -42,6 +44,7 @@ export default function HomePage() {
   const [month, setMonth] = useState(() => monthOf(toCalendarDate(new Date())));
   const [entries, setEntries] = useState<HomeEntry[] | null>(null);
   const [budgets, setBudgets] = useState<Budgets>(new Map());
+  const [bills, setBills] = useState<Bill[]>([]);
   const [version, setVersion] = useState(0); // goes up when a budget changes
   const [choosing, setChoosing] = useState(false);
   const [budgetFor, setBudgetFor] = useState<string | null>(null);
@@ -54,13 +57,15 @@ export default function HomePage() {
       Promise.all([
         loadEntries(shiftMonth(month, -1), shiftMonth(month, 1)),
         loadBudgets(month),
+        loadBills(),
       ])
-        .then(([data, monthBudgets]) => {
+        .then(([data, monthBudgets, expected]) => {
           if (!current) return;
 
           setFailed(false);
           setEntries(data);
           setBudgets(monthBudgets);
+          setBills(expected);
         })
         .catch(() => current && setFailed(true));
 
@@ -95,6 +100,9 @@ export default function HomePage() {
       ? [{ id, budget, spent: spentOn(entries, month, id, categories) }]
       : [],
   );
+  const waiting = isThisMonth
+    ? waitingNow(bills, toCalendarDate(new Date())).length
+    : 0;
   const reload = () => setVersion(version + 1);
 
   const openCategory = (category: string) =>
@@ -146,6 +154,25 @@ export default function HomePage() {
         style={{ marginTop: 10 }}
         onPress={() => router.push('/entry')}
       />
+
+      {waiting > 0 && (
+        <Pressable
+          style={({ pressed }) => [styles.saving, pressed && { opacity: 0.8 }]}
+          accessibilityRole="button"
+          onPress={() => router.push('/calendar')}
+        >
+          <View style={{ flex: 1, gap: 3 }}>
+            <BodyText style={styles.savingTitle}>Waiting for you</BodyText>
+            <BodyText style={styles.savingText}>
+              {waiting === 1
+                ? '1 expected expense is due.'
+                : `${waiting} expected expenses are due.`}{' '}
+              Open the calendar to decide.
+            </BodyText>
+          </View>
+          <Ionicons name="chevron-forward" size={18} color={theme.muted} />
+        </Pressable>
+      )}
 
       {failed && (
         <BodyText style={styles.hint}>

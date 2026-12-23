@@ -22,6 +22,36 @@ export type Database = {
         Update: never;
         Relationships: [];
       };
+      bill_marks: {
+        Row: { bill_id: string; due_on: string; receipt_id: string | null };
+        Insert: never;
+        Update: never;
+        Relationships: [
+          {
+            foreignKeyName: 'bill_marks_bill_id_fkey';
+            columns: ['bill_id'];
+            isOneToOne: false;
+            referencedRelation: 'bills';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
+      bills: {
+        Row: {
+          amount_minor: number;
+          category_id: string;
+          created_at: string;
+          every: string;
+          id: string;
+          name: string;
+          starts_on: string;
+          updated_at: string;
+          user_id: string;
+        };
+        Insert: never;
+        Update: never;
+        Relationships: [];
+      };
       budgets: {
         Row: {
           amount_minor: number | null;
@@ -213,6 +243,26 @@ export type Database = {
           p_date: string;
           p_amount_minor: number;
         };
+        Returns: undefined;
+      };
+      save_bill: {
+        Args: {
+          p_id: string;
+          p_name: string;
+          p_amount_minor: number;
+          p_category_id: string;
+          p_every: string;
+          p_starts_on: string;
+        };
+        Returns: undefined;
+      };
+      delete_bill: { Args: { p_id: string }; Returns: undefined };
+      accept_bill: {
+        Args: { p_bill_id: string; p_due_on: string; p_receipt: Json };
+        Returns: undefined;
+      };
+      skip_bill: {
+        Args: { p_bill_id: string; p_due_on: string; p_skipped: boolean };
         Returns: undefined;
       };
       discard_scan: { Args: { p_id: string }; Returns: string | null };

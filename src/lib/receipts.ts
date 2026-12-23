@@ -26,6 +26,8 @@ const MESSAGES: Record<string, string> = {
   date_out_of_range: 'Check the date.',
   amount_out_of_range: 'Check the amount.',
   category_not_allowed: 'That category was removed. Please choose another one.',
+  already_done: 'This was already added or skipped.',
+  too_many_bills: 'You have reached the limit of 200 expected expenses.',
   name_taken: 'You already have a category with this name.',
   bad_name: 'Enter a name of up to 40 characters.',
   too_many_categories: 'You have reached the limit of 200 categories.',

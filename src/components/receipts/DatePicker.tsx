@@ -5,10 +5,15 @@ import DateTimePicker, { useDefaultStyles } from 'react-native-ui-datepicker';
 
 type DatePickerProps = {
   date: string | null;
+  allowFuture?: boolean;
   onChoose: (date: string | null) => void;
 };
 
-export default function DatePicker({ date, onChoose }: DatePickerProps) {
+export default function DatePicker({
+  date,
+  allowFuture = false,
+  onChoose,
+}: DatePickerProps) {
   const theme = useTheme();
   const defaultStyles = useDefaultStyles(useScheme());
 
@@ -19,7 +24,7 @@ export default function DatePicker({ date, onChoose }: DatePickerProps) {
         calendar="gregory"
         firstDayOfWeek={1}
         date={date ? new Date(`${date}T12:00:00`) : undefined}
-        maxDate={new Date()}
+        maxDate={allowFuture ? undefined : new Date()}
         styles={{
           ...defaultStyles,
           today: { backgroundColor: theme.raised },

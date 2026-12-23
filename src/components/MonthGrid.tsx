@@ -16,6 +16,8 @@ const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 type MonthGridProps = {
   month: string;
   days: Map<string, CalendarDay<unknown>>;
+  /** Expected expenses that wait for a decision, in euro cents per date. */
+  expected: Map<string, number>;
   today: string;
   chosen: string | null;
   onChoose: (date: string) => void;
@@ -25,6 +27,7 @@ type MonthGridProps = {
 export default function MonthGrid({
   month,
   days,
+  expected,
   today,
   chosen,
   onChoose,
@@ -37,12 +40,14 @@ export default function MonthGrid({
     if (!date) return <View key={index} style={styles.square} />;
 
     const { spent = 0, income = 0 } = days.get(date) ?? {};
+    const waiting = expected.get(date) ?? 0;
     const { background, text } = theme.shades[shades.get(date) ?? 0];
     const color = date > today ? theme.muted : text;
     const label = [
       formatDay(date, today),
       spent !== 0 ? `${formatMoney(spent, 'EUR')} spent` : 'nothing spent',
       income > 0 && `${formatMoney(income, 'EUR')} income`,
+      waiting > 0 && `${formatMoney(waiting, 'EUR')} expected`,
     ];
 
     return (
@@ -54,7 +59,13 @@ export default function MonthGrid({
         accessibilityState={{ selected: date === chosen }}
         onPress={() => onChoose(date)}
       >
-        <View style={[styles.shade, { backgroundColor: background }]}>
+        <View
+          style={[
+            styles.shade,
+            { backgroundColor: background },
+            waiting > 0 && styles.waiting,
+          ]}
+        >
           <BodyText
             style={[styles.number, { color }, date === today && styles.today]}
           >
@@ -65,7 +76,7 @@ export default function MonthGrid({
             numberOfLines={1}
             adjustsFontSizeToFit
           >
-            {spent !== 0 ? shortAmount(spent) : ' '}
+            {spent !== 0 || waiting > 0 ? shortAmount(spent || waiting) : ' '}
           </BodyText>
           {income > 0 && (
             <View style={[styles.income, { borderColor: color }]} />
@@ -119,6 +130,7 @@ const useStyles = themed((theme) => ({
     justifyContent: 'center',
     borderRadius: 10,
   },
+  waiting: { borderWidth: 1, borderStyle: 'dashed', borderColor: theme.active },
   number: { fontSize: 12, opacity: 0.8 },
   today: { textDecorationLine: 'underline', fontFamily: Fonts.Inter600 },
   amount: { fontSize: 15, fontFamily: Fonts.Inter600 },

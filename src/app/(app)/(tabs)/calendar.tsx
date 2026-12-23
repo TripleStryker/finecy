@@ -1,17 +1,29 @@
 import BodyText from '@/components/BodyText';
 import Button from '@/components/Button';
+import DueCard from '@/components/DueCard';
 import HeadlineText from '@/components/HeadlineText';
 import MonthGrid from '@/components/MonthGrid';
 import MonthSwitcher from '@/components/MonthSwitcher';
 import CategoryPicker from '@/components/receipts/CategoryPicker';
 import SpendingLine from '@/components/SpendingLine';
+import SuggestionCard from '@/components/SuggestionCard';
 import Fonts from '@/constants/Fonts';
 import { themed, useTheme } from '@/constants/theme';
 import { formatDay, formatMonth, toCalendarDate } from '@/helpers/dates';
+import {
+  openIn,
+  skippedIn,
+  suggestBills,
+  waitingNow,
+  type Bill,
+  type Due,
+} from '@/lib/bills';
+import { declineBill, declinedBills, loadBills } from '@/lib/billStore';
 import { daysIn, daysWithoutSpending } from '@/lib/calendar';
 import { loadEntries } from '@/lib/ledger';
 import { formatMoney } from '@/lib/money';
 import { monthOf, shiftMonth } from '@/lib/monthSummary';
+import { useAuth } from '@/providers/AuthProvider';
 import { useCategories } from '@/providers/CategoriesProvider';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router, useFocusEffect } from 'expo-router';
@@ -31,7 +43,9 @@ export default function CalendarPage() {
   const insets = useSafeAreaInsets();
   const theme = useTheme();
   const styles = useStyles();
+  const { session } = useAuth();
   const { categories } = useCategories();
+  const userId = session?.user.id ?? '';
   const today = toCalendarDate(new Date());
 
   const [month, setMonth] = useState(monthOf(today));
@@ -39,25 +53,36 @@ export default function CalendarPage() {
   const [category, setCategory] = useState<string | null>(null);
   const [choosing, setChoosing] = useState(false);
   const [entries, setEntries] = useState<Entry[] | null>(null);
+  const [bills, setBills] = useState<Bill[]>([]);
+  const [declined, setDeclined] = useState(() => declinedBills(userId));
+  const [version, setVersion] = useState(0); // goes up when something here changes
   const [failed, setFailed] = useState(false);
 
   useFocusEffect(
     useCallback(() => {
       let current = true;
 
-      loadEntries(month, shiftMonth(month, 1))
-        .then((data) => {
+      setDeclined(declinedBills(userId));
+
+      // The three months before show which payments are regular.
+      Promise.all([
+        loadEntries(shiftMonth(month, -3), shiftMonth(month, 1)),
+        loadBills(),
+      ])
+        .then(([data, expenses]) => {
           if (!current) return;
 
           setFailed(false);
           setEntries(data);
+          setBills(expenses);
         })
         .catch(() => current && setFailed(true));
 
       return () => {
         current = false;
       };
-    }, [month]),
+      // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [month, userId, version]),
   );
 
   const changeMonth = (next: string) => {
@@ -69,7 +94,44 @@ export default function CalendarPage() {
   const days = daysIn(entries ?? [], month, category, categories);
   const spent = [...days.values()].reduce((sum, day) => sum + day.spent, 0);
   const without = daysWithoutSpending(days, month, today);
-  const other = (entries ?? []).filter(({ currency }) => currency !== 'EUR');
+  const other = (entries ?? []).filter(
+    ({ currency, purchase_date: date }) =>
+      currency !== 'EUR' && monthOf(date) === month,
+  );
+  const isThisMonth = month === monthOf(today);
+  const isShown = ({ bill }: Due) =>
+    !category ||
+    bill.category_id === category ||
+    categories.main(bill.category_id) === category;
+  const open = openIn(bills, month).filter(isShown);
+  const expected = new Map<string, number>();
+
+  for (const { bill, date } of open) {
+    expected.set(date, (expected.get(date) ?? 0) + bill.amount_minor);
+  }
+
+  const stillExpected = [...expected.values()].reduce((a, b) => a + b, 0);
+  const onDay = ({ date }: Due) => date === chosen;
+  const openToday = open.filter(onDay);
+  const skippedToday = skippedIn(bills, month).filter(isShown).filter(onDay);
+  const waiting = isThisMonth
+    ? waitingNow(bills, today).filter((due) => isShown(due) && !onDay(due))
+    : [];
+  const suggestions =
+    isThisMonth && !category && entries
+      ? suggestBills(entries, bills, declined, today)
+      : [];
+  const reload = () => setVersion(version + 1);
+
+  const dueCard = (due: Due, isSkipped = false) => (
+    <DueCard
+      key={`${due.bill.id}${due.date}`}
+      due={due}
+      today={today}
+      isSkipped={isSkipped}
+      onChanged={reload}
+    />
+  );
   const day = chosen ? days.get(chosen) : undefined;
   const name = category && categories.name(category);
 
@@ -112,6 +174,7 @@ export default function CalendarPage() {
       <MonthGrid
         month={month}
         days={days}
+        expected={expected}
         today={today}
         chosen={chosen}
         onChoose={setChosen}
@@ -134,11 +197,39 @@ export default function CalendarPage() {
         </BodyText>
       )}
 
+      {entries && stillExpected > 0 && (
+        <BodyText style={styles.hint}>
+          {formatMoney(stillExpected, 'EUR')} more is expected in{' '}
+          {formatMonth(month)}, in the squares with a dashed edge.
+        </BodyText>
+      )}
+
       {other.length > 0 && (
         <BodyText style={styles.hint}>
           Not included: {other.length}{' '}
           {other.length === 1 ? 'receipt' : 'receipts'} in another currency.
         </BodyText>
+      )}
+
+      {suggestions.map((suggestion) => (
+        <SuggestionCard
+          key={suggestion.key}
+          suggestion={suggestion}
+          onAccepted={reload}
+          onDeclined={() => {
+            declineBill(userId, suggestion.name);
+            setDeclined(declinedBills(userId));
+          }}
+        />
+      ))}
+
+      {entries && waiting.length > 0 && (
+        <>
+          <BodyText style={[styles.day, { marginTop: 26 }]}>
+            Waiting for you
+          </BodyText>
+          {waiting.map((due) => dueCard(due))}
+        </>
       )}
 
       {!chosen && (
@@ -156,6 +247,9 @@ export default function CalendarPage() {
             )}
           </View>
 
+          {openToday.map((due) => dueCard(due))}
+          {skippedToday.map((due) => dueCard(due, true))}
+
           {day?.entries.map(({ entry, amount }) => (
             <SpendingLine
               key={entry.id}
@@ -166,25 +260,45 @@ export default function CalendarPage() {
             />
           ))}
 
-          {!day && (
+          {!day && openToday.length + skippedToday.length === 0 && (
             <BodyText style={[styles.hint, { marginTop: 6 }]}>
               {name ? `Nothing for ${name}.` : 'Nothing on this day.'}
             </BodyText>
           )}
 
-          {chosen <= today && (
-            <Button
-              text="Add by hand for this day"
-              icon="add"
-              kind="outline"
-              style={{ marginTop: 14 }}
-              onPress={() =>
-                router.push({ pathname: '/entry', params: { date: chosen } })
-              }
-            />
-          )}
+          <Button
+            text={
+              chosen <= today
+                ? 'Add by hand for this day'
+                : 'Expect something on this day'
+            }
+            icon="add"
+            kind="outline"
+            style={{ marginTop: 14 }}
+            onPress={() =>
+              router.push({
+                pathname: chosen <= today ? '/entry' : '/bill',
+                params: { date: chosen },
+              })
+            }
+          />
         </>
       )}
+
+      <Pressable
+        style={({ pressed }) => [styles.expected, pressed && { opacity: 0.6 }]}
+        accessibilityRole="button"
+        onPress={() => router.push('/bills')}
+      >
+        <Ionicons name="repeat" size={22} color={theme.active} />
+        <View style={{ flex: 1 }}>
+          <BodyText style={styles.chipText}>Expected expenses</BodyText>
+          <BodyText style={styles.expectedHint}>
+            Rent, subscriptions and others that come back
+          </BodyText>
+        </View>
+        <Ionicons name="chevron-forward" size={18} color={theme.muted} />
+      </Pressable>
 
       {choosing && (
         <CategoryPicker
@@ -227,5 +341,17 @@ const useStyles = themed((theme) => ({
     marginTop: 26,
     marginBottom: 4,
   },
+  expected: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 14,
+    marginTop: 24,
+    padding: 16,
+    borderRadius: 18,
+    borderWidth: 1,
+    borderColor: theme.line,
+    backgroundColor: theme.surface,
+  },
+  expectedHint: { color: theme.muted, fontSize: 14, marginTop: 2 },
   day: { fontSize: 19, fontFamily: Fonts.Inter600, flexShrink: 1 },
 }));

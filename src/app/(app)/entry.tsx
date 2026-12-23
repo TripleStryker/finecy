@@ -1,106 +1,95 @@
-import BackButton from '@/components/BackButton';
-import BodyText from '@/components/BodyText';
 import Button from '@/components/Button';
-import CategoryBadge from '@/components/CategoryBadge';
-import HeadlineText from '@/components/HeadlineText';
-import Loader from '@/components/Loader';
-import CategoryPicker from '@/components/receipts/CategoryPicker';
-import DatePicker from '@/components/receipts/DatePicker';
-import Fonts from '@/constants/Fonts';
-import { themed, useTheme } from '@/constants/theme';
-import { formatDate, toCalendarDate } from '@/helpers/dates';
+import EntryForm, { emptyEntry } from '@/components/EntryForm';
+import Segments from '@/components/Segments';
+import { toCalendarDate } from '@/helpers/dates';
+import { useWork } from '@/helpers/useWork';
+import { acceptBill, loadBills } from '@/lib/billStore';
 import { deleteIncome, loadIncome, saveIncome } from '@/lib/ledger';
 import { formatAmount, parseAmount } from '@/lib/money';
-import { simpleDraft, savePayload } from '@/lib/receiptDraft';
+import { savePayload, simpleDraft } from '@/lib/receiptDraft';
 import { isProbablySaved, newId, saveReceipt } from '@/lib/receipts';
 import { useDialog } from '@/providers/DialogProvider';
-import { useCategories } from '@/providers/CategoriesProvider';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
-import {
-  KeyboardAvoidingView,
-  Platform,
-  Pressable,
-  ScrollView,
-  TextInput,
-  View,
-} from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Toast } from 'toastify-react-native';
 
 const goBack = () => (router.canGoBack() ? router.back() : router.replace('/'));
 
-/** Adds spending or income without a receipt, or changes the income with the given id. */
+/**
+ * Adds spending or income without a receipt, or changes the income with the given id.
+ * With `bill` and `due`, it accepts that expected expense once, after the person changed it.
+ */
 export default function EntryPage() {
-  const insets = useSafeAreaInsets();
-  const theme = useTheme();
-  const styles = useStyles();
   const ask = useDialog();
-  const { categories } = useCategories();
-  const { id: incomeId, date: startDate } = useLocalSearchParams<{
+  const {
+    id: incomeId,
+    date: startDate,
+    bill: billId,
+    due,
+  } = useLocalSearchParams<{
     id?: string;
     date?: string;
+    bill?: string;
+    due?: string;
   }>();
 
   // The same id is used for every try, so a repeated save never counts the money twice.
   const [id] = useState(() => incomeId ?? newId());
   const [isIncome, setIsIncome] = useState(!!incomeId);
-  const [name, setName] = useState('');
-  const [amountText, setAmountText] = useState('');
-  const [date, setDate] = useState(
-    () => startDate ?? toCalendarDate(new Date()),
+  const [values, setValues] = useState(() => emptyEntry(startDate));
+  const { busy, setBusy, run } = useWork(
+    goBack,
+    incomeId || billId ? 'Opening' : '',
   );
-  const [categoryId, setCategoryId] = useState('');
-  const [sheet, setSheet] = useState<'date' | 'category' | null>(null);
-  const [busy, setBusy] = useState(incomeId ? 'Opening income' : '');
 
   useEffect(() => {
-    if (!incomeId) return;
+    const load = async () => {
+      if (incomeId) {
+        const income = await loadIncome(incomeId);
 
-    loadIncome(incomeId)
-      .then((income) => {
-        setName(income.merchant);
-        setAmountText(formatAmount(income.amount_minor));
-        setDate(income.purchase_date);
+        return {
+          name: income.merchant,
+          amountText: formatAmount(income.amount_minor),
+          date: income.purchase_date,
+          categoryId: '',
+        };
+      }
+
+      const bill = (await loadBills()).find((one) => one.id === billId);
+      const today = toCalendarDate(new Date());
+
+      if (!bill || !due)
+        throw new Error('This expense is not expected any more');
+
+      return {
+        name: bill.name,
+        amountText: formatAmount(bill.amount_minor),
+        date: due < today ? due : today,
+        categoryId: bill.category_id,
+      };
+    };
+
+    if (!incomeId && !billId) return;
+
+    load()
+      .then((loaded) => {
+        setValues(loaded);
         setBusy('');
       })
       .catch(() => {
         Toast.show({
           type: 'error',
-          text1: 'Could not open this income',
+          text1: 'Could not open this',
           text2: 'Check your connection and try again.',
         });
         goBack();
       });
-  }, [incomeId]);
+  }, [incomeId, billId, due, setBusy]);
 
+  const { name, amountText, date, categoryId } = values;
   const amount = parseAmount(amountText);
   const ready =
     !!name.trim() && !!amount && amount > 0 && (isIncome || !!categoryId);
-
-  const run = async (label: string, work: () => Promise<string | null>) => {
-    if (busy) return;
-
-    setBusy(label);
-
-    try {
-      const done = await work();
-
-      if (done) {
-        Toast.show({ type: 'success', text1: done });
-        goBack();
-      } else {
-        setBusy('');
-      }
-    } catch (error) {
-      Toast.show({
-        type: 'error',
-        text1: 'That did not work',
-        text2: error instanceof Error ? error.message : 'Please try again.',
-      });
-      setBusy('');
-    }
-  };
 
   const save = (evenIfSaved = false) =>
     run('Saving', async () => {
@@ -132,7 +121,8 @@ export default function EntryPage() {
         return null;
       }
 
-      await saveReceipt(payload);
+      if (billId && due) await acceptBill(billId, due, payload);
+      else await saveReceipt(payload);
 
       return 'Spending saved';
     });
@@ -156,171 +146,43 @@ export default function EntryPage() {
     });
 
   return (
-    <KeyboardAvoidingView
-      style={{ flex: 1, backgroundColor: theme.background }}
-      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+    <EntryForm
+      title={
+        incomeId ? 'Income' : billId ? 'Change it this time' : 'Add by hand'
+      }
+      fallback="/"
+      top={
+        !incomeId &&
+        !billId && (
+          <Segments
+            options={[
+              { id: 'spending', name: 'Spending' },
+              { id: 'income', name: 'Income' },
+            ]}
+            chosen={isIncome ? 'income' : 'spending'}
+            onChoose={(kind) => setIsIncome(kind === 'income')}
+          />
+        )
+      }
+      values={values}
+      onChange={setValues}
+      hasCategory={!isIncome}
+      {...(isIncome && {
+        nameLabel: 'Where it came from',
+        namePlaceholder: 'For example Salary',
+      })}
+      busy={busy}
     >
-      <ScrollView
-        keyboardShouldPersistTaps="handled"
-        contentContainerStyle={{
-          padding: 22,
-          paddingTop: insets.top + 12,
-          paddingBottom: insets.bottom + 32,
-          gap: 12,
-        }}
-      >
-        <View>
-          <BackButton fallback="/" />
-          <HeadlineText>{incomeId ? 'Income' : 'Add by hand'}</HeadlineText>
-        </View>
+      <Button
+        text={isIncome ? 'Save income' : 'Save spending'}
+        disabled={!ready || !!busy}
+        style={{ marginTop: 12 }}
+        onPress={() => save()}
+      />
 
-        {!incomeId && (
-          <View style={styles.kinds}>
-            {[false, true].map((income) => (
-              <Pressable
-                key={String(income)}
-                style={[styles.kind, isIncome === income && styles.chosen]}
-                accessibilityRole="button"
-                accessibilityState={{ selected: isIncome === income }}
-                onPress={() => setIsIncome(income)}
-              >
-                <BodyText
-                  style={[
-                    styles.kindText,
-                    isIncome === income && { color: theme.background },
-                  ]}
-                >
-                  {income ? 'Income' : 'Spending'}
-                </BodyText>
-              </Pressable>
-            ))}
-          </View>
-        )}
-
-        <BodyText style={styles.label}>Amount in euros</BodyText>
-        <TextInput
-          style={styles.input}
-          value={amountText}
-          keyboardType="numeric"
-          maxLength={12}
-          accessibilityLabel="Amount in euros"
-          onChangeText={setAmountText}
-        />
-        {!!amountText && (!amount || amount < 0) && (
-          <BodyText style={styles.problem}>
-            Enter an amount such as 12 or 12.50.
-          </BodyText>
-        )}
-
-        <BodyText style={styles.label}>
-          {isIncome ? 'Where it came from' : 'Place or what it was for'}
-        </BodyText>
-        <TextInput
-          style={styles.input}
-          value={name}
-          maxLength={200}
-          accessibilityLabel="Name"
-          placeholder={isIncome ? 'For example Salary' : 'For example Rent'}
-          placeholderTextColor={theme.muted}
-          onChangeText={setName}
-        />
-
-        {!isIncome && (
-          <>
-            <BodyText style={styles.label}>Category</BodyText>
-            <Pressable
-              style={[styles.input, styles.choice]}
-              accessibilityRole="button"
-              accessibilityLabel="Category"
-              onPress={() => setSheet('category')}
-            >
-              {!!categoryId && <CategoryBadge id={categoryId} />}
-              <BodyText style={{ fontSize: 16 }}>
-                {categoryId ? categories.name(categoryId) : 'Choose'}
-              </BodyText>
-            </Pressable>
-          </>
-        )}
-
-        <BodyText style={styles.label}>Date</BodyText>
-        <Pressable
-          style={[styles.input, styles.choice]}
-          accessibilityRole="button"
-          accessibilityLabel="Date"
-          onPress={() => setSheet('date')}
-        >
-          <BodyText style={{ fontSize: 16 }}>{formatDate(date)}</BodyText>
-        </Pressable>
-
-        <Button
-          text={isIncome ? 'Save income' : 'Save spending'}
-          disabled={!ready || !!busy}
-          style={{ marginTop: 12 }}
-          onPress={() => save()}
-        />
-
-        {incomeId && (
-          <Button text="Delete income" kind="outline" onPress={remove} />
-        )}
-      </ScrollView>
-
-      {sheet === 'date' && (
-        <DatePicker
-          date={date}
-          onChoose={(chosen) => {
-            setSheet(null);
-            if (chosen) setDate(chosen);
-          }}
-        />
+      {incomeId && (
+        <Button text="Delete income" kind="outline" onPress={remove} />
       )}
-
-      {sheet === 'category' && (
-        <CategoryPicker
-          onChoose={(chosen) => {
-            setSheet(null);
-            if (chosen) setCategoryId(chosen);
-          }}
-        />
-      )}
-
-      {!!busy && <Loader text={busy} />}
-    </KeyboardAvoidingView>
+    </EntryForm>
   );
 }
-
-const useStyles = themed((theme) => ({
-  label: { color: theme.muted, fontSize: 15 },
-  problem: { color: theme.problem, fontSize: 15 },
-  kinds: {
-    flexDirection: 'row',
-    gap: 4,
-    padding: 4,
-    borderRadius: 16,
-    backgroundColor: theme.raised,
-  },
-  kind: {
-    flex: 1,
-    alignItems: 'center',
-    paddingVertical: 12,
-    borderRadius: 12,
-  },
-  chosen: { backgroundColor: theme.text },
-  kindText: { fontSize: 16, fontFamily: Fonts.Inter600 },
-  input: {
-    minHeight: 52,
-    borderWidth: 1,
-    borderColor: theme.field,
-    borderRadius: 14,
-    paddingHorizontal: 14,
-    color: theme.text,
-    backgroundColor: theme.surface,
-    fontFamily: Fonts.Inter400,
-    fontSize: 16,
-  },
-  choice: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-    paddingVertical: 6,
-  },
-}));
