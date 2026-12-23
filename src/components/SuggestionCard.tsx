@@ -80,5 +80,5 @@ const useStyles = themed((theme) => ({
   title: { fontSize: 17, fontFamily: Fonts.Inter600 },
   text: { color: theme.muted, fontSize: 15, lineHeight: 22, marginTop: 4 },
   buttons: { flexDirection: 'row', gap: 10, marginTop: 14 },
-  button: { flex: 1, width: 'auto', height: 48 },
+  button: { flex: 1, width: 'auto', height: 48, paddingHorizontal: 8 },
 }));

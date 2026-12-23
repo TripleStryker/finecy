@@ -129,6 +129,7 @@ export default function CalendarPage() {
       due={due}
       today={today}
       isSkipped={isSkipped}
+      hasDate={!onDay(due)}
       onChanged={reload}
     />
   );
@@ -187,20 +188,14 @@ export default function CalendarPage() {
         </BodyText>
       )}
 
-      {entries && !failed && month <= monthOf(today) && (
+      {entries && !failed && (month <= monthOf(today) || stillExpected > 0) && (
         <BodyText style={styles.hint}>
-          {formatMoney(spent, 'EUR')} {name ? `on ${name} ` : ''}in{' '}
-          {formatMonth(month)}, and {without} {without === 1 ? 'day' : 'days'}{' '}
-          without spending
-          {name ? ' on it' : ''}. Amounts are in whole euros
+          {month <= monthOf(today) &&
+            `${formatMoney(spent, 'EUR')} ${name ? `on ${name} ` : ''}in ${formatMonth(month)}, and ${without} ${without === 1 ? 'day' : 'days'} without spending${name ? ' on it' : ''}. `}
+          {stillExpected > 0 &&
+            `${formatMoney(stillExpected, 'EUR')} more is expected, in the squares with a dashed edge. `}
+          Amounts are in whole euros
           {category ? '' : ', and a gold dot marks income'}.
-        </BodyText>
-      )}
-
-      {entries && stillExpected > 0 && (
-        <BodyText style={styles.hint}>
-          {formatMoney(stillExpected, 'EUR')} more is expected in{' '}
-          {formatMonth(month)}, in the squares with a dashed edge.
         </BodyText>
       )}
 
@@ -209,27 +204,6 @@ export default function CalendarPage() {
           Not included: {other.length}{' '}
           {other.length === 1 ? 'receipt' : 'receipts'} in another currency.
         </BodyText>
-      )}
-
-      {suggestions.map((suggestion) => (
-        <SuggestionCard
-          key={suggestion.key}
-          suggestion={suggestion}
-          onAccepted={reload}
-          onDeclined={() => {
-            declineBill(userId, suggestion.name);
-            setDeclined(declinedBills(userId));
-          }}
-        />
-      ))}
-
-      {entries && waiting.length > 0 && (
-        <>
-          <BodyText style={[styles.day, { marginTop: 26 }]}>
-            Waiting for you
-          </BodyText>
-          {waiting.map((due) => dueCard(due))}
-        </>
       )}
 
       {!chosen && (
@@ -268,9 +242,7 @@ export default function CalendarPage() {
 
           <Button
             text={
-              chosen <= today
-                ? 'Add by hand for this day'
-                : 'Expect something on this day'
+              chosen <= today ? 'Add by hand for this day' : 'Expect an expense'
             }
             icon="add"
             kind="outline"
@@ -284,6 +256,27 @@ export default function CalendarPage() {
           />
         </>
       )}
+
+      {entries && waiting.length > 0 && (
+        <>
+          <BodyText style={[styles.day, { marginTop: 26 }]}>
+            Waiting for you
+          </BodyText>
+          {waiting.map((due) => dueCard(due))}
+        </>
+      )}
+
+      {suggestions.map((suggestion) => (
+        <SuggestionCard
+          key={suggestion.key}
+          suggestion={suggestion}
+          onAccepted={reload}
+          onDeclined={() => {
+            declineBill(userId, suggestion.name);
+            setDeclined(declinedBills(userId));
+          }}
+        />
+      ))}
 
       <Pressable
         style={({ pressed }) => [styles.expected, pressed && { opacity: 0.6 }]}
