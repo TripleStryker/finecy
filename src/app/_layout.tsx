@@ -1,9 +1,9 @@
 import { Slot } from 'expo-router';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { AppState, View } from 'react-native';
+import { useScheme } from '@/constants/theme';
 import { supabase } from '@/lib/supabase';
 import AuthProvider from '@/providers/AuthProvider';
-import { SCREEN_HEIGHT, SCREEN_WIDTH } from '@/constants/Screen';
 import ToastManager from 'toastify-react-native';
 import { useCallback, useEffect, useState } from 'react';
 import { FontAwesome5 } from '@expo/vector-icons';
@@ -23,6 +23,7 @@ AppState.addEventListener('change', (state) => {
 });
 
 export default function RootLayout() {
+  const scheme = useScheme();
   const [isAppReady, setIsAppReady] = useState(false);
 
   useEffect(() => {
@@ -55,14 +56,11 @@ export default function RootLayout() {
 
   return (
     <SafeAreaProvider>
-      <ToastManager theme="dark" />
+      <ToastManager theme={scheme} />
 
       <AuthProvider>
         {isAppReady && (
-          <View
-            onLayout={onLayoutRootView}
-            style={{ width: SCREEN_WIDTH, height: SCREEN_HEIGHT }}
-          >
+          <View onLayout={onLayoutRootView} style={{ flex: 1 }}>
             <Slot />
           </View>
         )}

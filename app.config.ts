@@ -5,13 +5,13 @@ const IS_DEV = process.env.APP_VARIANT === 'development';
 export default ({ config }: ConfigContext): ExpoConfig => ({
   ...config,
   name: IS_DEV ? 'Finecy (Dev)' : 'Finecy',
-  slug: 'finecy',
+  slug: 'finency',
   scheme: 'finecy',
-  owner: 'finecy',
+  owner: 'triplestrykers-team',
   version: '0.1.0',
   orientation: 'portrait',
   icon: './assets/images/expo/icon.png',
-  userInterfaceStyle: 'dark',
+  userInterfaceStyle: 'automatic',
   newArchEnabled: true,
   assetBundlePatterns: ['**/*'],
   platforms: ['ios', 'android'],
@@ -33,11 +33,11 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   },
   extra: {
     eas: {
-      projectId: 'e4ed0a17-42b4-4a82-96cc-b35f12f7df3b',
+      projectId: '0abdc1fb-6577-4cd7-a47e-2b2bc3aefadc',
     },
   },
   updates: {
-    url: 'https://u.expo.dev/e4ed0a17-42b4-4a82-96cc-b35f12f7df3b',
+    url: 'https://u.expo.dev/0abdc1fb-6577-4cd7-a47e-2b2bc3aefadc',
   },
   plugins: [
     [
@@ -60,7 +60,9 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
       {
         fonts: [
           'node_modules/@expo-google-fonts/inter/Inter_400Regular.ttf',
+          'node_modules/@expo-google-fonts/inter/Inter_600SemiBold.ttf',
           'node_modules/@expo-google-fonts/inter/Inter_700Bold.ttf',
+          'node_modules/@expo-google-fonts/source-serif-4/SourceSerif4_400Regular.ttf',
         ],
       },
     ],
@@ -76,6 +78,15 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
       {
         cameraPermission: 'Allow $(PRODUCT_NAME) to access your camera',
         recordAudioAndroid: false,
+      },
+    ],
+    [
+      'expo-image-picker',
+      {
+        photosPermission: 'Allow $(PRODUCT_NAME) to open receipt photos',
+        // Must match expo-camera: 'false' would remove the camera permission from the whole app.
+        cameraPermission: 'Allow $(PRODUCT_NAME) to access your camera',
+        microphonePermission: false,
       },
     ],
     ['expo-dev-launcher', { launchMode: 'most-recent' }],

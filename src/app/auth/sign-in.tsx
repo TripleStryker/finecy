@@ -1,53 +1,82 @@
 import Loader from '@/components/Loader';
+import Wordmark from '@/components/Wordmark';
 import Fonts from '@/constants/Fonts';
+import { themed, useTheme } from '@/constants/theme';
 import { supabase } from '@/lib/supabase';
 import Button from '@/components/Button';
 import BodyText from '@/components/BodyText';
-import { FontAwesome5 } from '@expo/vector-icons';
-import { router } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useState } from 'react';
-import { Text, View } from 'react-native';
+import { KeyboardAvoidingView, Platform, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Toast } from 'toastify-react-native';
 
 export default function SignInPage() {
   const insets = useSafeAreaInsets();
+  const theme = useTheme();
+  const styles = useStyles();
 
   const [loading, setLoading] = useState(false);
 
-  const onLogin = async () => {
-    setLoading(true);
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
 
-    console.log(`[AuthScreen] Logging in`);
+  const showError = (text2: string) =>
+    Toast.show({ type: 'error', text1: 'Could not continue', text2 });
 
-    const authResponse = await supabase.auth.signInAnonymously();
+  const submit = async (mode: 'log-in' | 'sign-up') => {
+    const credentials = { email: email.trim(), password };
 
-    setLoading(false);
-
-    if (authResponse?.error) {
-      Toast.show({
-        type: 'error',
-
-        text1: 'Error while logging in',
-        text2: authResponse.error.message,
-      });
-
-      console.error(`[AuthScreen] Error: ${authResponse.error}`);
+    if (!credentials.email || !password) {
+      showError('Enter your email and password');
 
       return;
     }
 
-    router.replace('/(app)/(tabs)');
+    if (mode === 'sign-up' && password.length < 8) {
+      showError('Use at least 8 characters for the password');
+
+      return;
+    }
+
+    setLoading(true);
+
+    try {
+      if (mode === 'log-in') {
+        const { error } = await supabase.auth.signInWithPassword(credentials);
+
+        if (error) showError(error.message);
+
+        // On success, the auth layout opens the app once the profile is loaded.
+        return;
+      }
+
+      const { data, error } = await supabase.auth.signUp(credentials);
+
+      if (error) {
+        showError(error.message);
+      } else if (!data.session) {
+        Toast.show({
+          type: 'success',
+          text1: 'Check your email',
+          text2: 'Open the link we sent, then log in here',
+        });
+      }
+    } catch {
+      showError('Check your internet connection and try again');
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (
     <>
-      <StatusBar style="light" animated />
+      <StatusBar style="auto" animated />
 
-      <View
+      <KeyboardAvoidingView
+        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
         style={{
-          backgroundColor: '#1B2128',
+          backgroundColor: theme.background,
 
           flex: 1,
 
@@ -65,38 +94,44 @@ export default function SignInPage() {
             justifyContent: 'center',
           }}
         >
-          <Text
-            style={{
-              fontFamily: Fonts.Inter700,
-              fontSize: 30,
-              color: 'white',
-            }}
-          >
-            Finecy
-          </Text>
+          <Wordmark size={64} />
+          <BodyText style={{ color: theme.muted, fontSize: 17, marginTop: 6 }}>
+            Your money, thoughtfully managed.
+          </BodyText>
         </View>
 
-        <View style={{ width: '100%', marginBottom: 75 }}>
-          <Button text="Log in" textColor="white" color="#5AA4FE" />
-
-          <Button
-            style={{ marginTop: 10 }}
-            text="Continue as Guest"
-            onPress={onLogin}
-            borderColor="#D0D5DD"
-            textColor="#1B2128"
-            color="white"
-            leftNode={
-              <FontAwesome5 name="user-secret" size={22} color="#1B2128" />
-            }
+        <View style={{ width: '100%', marginBottom: 40, gap: 10 }}>
+          <TextInput
+            value={email}
+            onChangeText={setEmail}
+            style={styles.input}
+            placeholder="Email"
+            placeholderTextColor={theme.muted}
+            accessibilityLabel="Email"
+            autoCapitalize="none"
+            autoComplete="email"
+            autoCorrect={false}
+            keyboardType="email-address"
           />
 
+          <TextInput
+            value={password}
+            onChangeText={setPassword}
+            style={styles.input}
+            placeholder="Password"
+            placeholderTextColor={theme.muted}
+            accessibilityLabel="Password"
+            autoCapitalize="none"
+            autoComplete="password"
+            secureTextEntry
+          />
+
+          <Button text="Log in" onPress={() => submit('log-in')} />
+
           <Button
-            style={{ marginTop: 10 }}
             text="Sign up"
-            textColor="white"
-            color="#1B2128"
-            borderColor="#5AA4FE"
+            kind="outline"
+            onPress={() => submit('sign-up')}
           />
         </View>
 
@@ -105,23 +140,40 @@ export default function SignInPage() {
             style={{
               textAlign: 'center',
               fontSize: 15,
-              color: '#D0D5DD',
+              color: theme.muted,
             }}
           >
             By signing in, you agree to our{' '}
-            <BodyText style={{ color: '#5AA4FE', fontSize: 15 }}>
+            <BodyText style={{ color: theme.active, fontSize: 15 }}>
               Terms of Service
             </BodyText>{' '}
             and{' '}
-            <BodyText style={{ color: '#5AA4FE', fontSize: 15 }}>
+            <BodyText style={{ color: theme.active, fontSize: 15 }}>
               Privacy Policy
             </BodyText>
             .
           </BodyText>
         </View>
 
-        {loading && <Loader text="Logging in" />}
-      </View>
+        {loading && <Loader text="One moment" />}
+      </KeyboardAvoidingView>
     </>
   );
 }
+
+const useStyles = themed((theme) => ({
+  input: {
+    height: 55,
+
+    borderWidth: 1,
+    borderColor: theme.field,
+    borderRadius: 16,
+
+    paddingHorizontal: 20,
+
+    color: theme.text,
+    backgroundColor: theme.surface,
+    fontFamily: Fonts.Inter400,
+    fontSize: 16,
+  },
+}));
