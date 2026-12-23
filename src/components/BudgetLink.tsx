@@ -84,7 +84,7 @@ export function BudgetSheet({
   );
 }
 
-/** Opens the budget for editing. Only this month's can be changed, so past months keep theirs. */
+/** Goes inside an AmountCard and opens its budget for editing. Only this month's can be changed, so past months keep theirs. */
 export default function BudgetLink(props: BudgetProps) {
   const styles = useStyles();
   const [open, setOpen] = useState(false);
@@ -94,15 +94,14 @@ export default function BudgetLink(props: BudgetProps) {
   return (
     <>
       <Pressable
-        style={styles.link}
+        style={styles.onCard}
         accessibilityRole="button"
         onPress={() => setOpen(true)}
       >
-        <BodyText style={styles.linkText}>
-          {props.budget === undefined ? 'Set' : 'Change'}{' '}
-          {props.categoryId
-            ? 'the monthly budget'
-            : 'the budget for all spending'}
+        <BodyText style={styles.onCardText}>
+          {props.budget === undefined
+            ? 'Set a monthly budget'
+            : 'Change budget'}
         </BodyText>
       </Pressable>
 
@@ -114,5 +113,16 @@ export default function BudgetLink(props: BudgetProps) {
 const useStyles = themed((theme) => ({
   hint: { color: theme.muted, fontSize: 15, lineHeight: 21, marginTop: 14 },
   link: { paddingVertical: 10, alignSelf: 'flex-start' },
+  onCard: {
+    alignSelf: 'flex-start',
+    marginTop: 8,
+    marginBottom: -12,
+    paddingVertical: 12,
+  },
+  onCardText: {
+    color: theme.accent,
+    fontSize: 16,
+    fontFamily: Fonts.Inter600,
+  },
   linkText: { color: theme.active, fontSize: 16, fontFamily: Fonts.Inter600 },
 }));

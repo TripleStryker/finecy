@@ -138,7 +138,16 @@ export default function HomePage() {
         spent={summary && summary.spent}
         before={before && before.spent}
         budget={budgets.get(null)}
-      />
+      >
+        {entries && (
+          <BudgetLink
+            month={month}
+            categoryId={null}
+            budget={budgets.get(null)}
+            onSaved={reload}
+          />
+        )}
+      </AmountCard>
 
       <Button
         text="Scan a receipt"
@@ -163,7 +172,20 @@ export default function HomePage() {
       )}
 
       {entries && (isThisMonth || categoryBudgets.length > 0) && (
-        <BodyText style={styles.section}>Monthly budgets</BodyText>
+        <View style={styles.budgets}>
+          <BodyText style={styles.sectionText}>Monthly budgets</BodyText>
+          {isThisMonth && (
+            <Pressable
+              style={styles.add}
+              accessibilityRole="button"
+              accessibilityLabel="Add a budget for one category"
+              onPress={() => setChoosing(true)}
+            >
+              <Ionicons name="add" size={20} color={theme.active} />
+              <BodyText style={styles.addText}>Add</BodyText>
+            </Pressable>
+          )}
+        </View>
       )}
 
       {categoryBudgets.map(({ id, budget, spent }) => (
@@ -177,24 +199,10 @@ export default function HomePage() {
         />
       ))}
 
-      {entries && isThisMonth && (
-        <>
-          <BudgetLink
-            month={month}
-            categoryId={null}
-            budget={budgets.get(null)}
-            onSaved={reload}
-          />
-          <Pressable
-            style={styles.link}
-            accessibilityRole="button"
-            onPress={() => setChoosing(true)}
-          >
-            <BodyText style={styles.linkText}>
-              Set a budget for one category
-            </BodyText>
-          </Pressable>
-        </>
+      {entries && isThisMonth && categoryBudgets.length === 0 && (
+        <BodyText style={styles.budgetHint}>
+          Set a limit for sweets, eating out or any other category.
+        </BodyText>
       )}
 
       {choosing && (
@@ -315,8 +323,22 @@ const useStyles = themed((theme) => ({
   arrow: { padding: 11 },
   month: { fontSize: 17, fontFamily: Fonts.Inter600 },
   hint: { color: theme.muted, fontSize: 15, lineHeight: 22, marginTop: 14 },
-  link: { paddingVertical: 10, alignSelf: 'flex-start' },
-  linkText: {
+  budgetHint: { color: theme.muted, fontSize: 15, lineHeight: 22 },
+  budgets: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginTop: 18,
+  },
+  sectionText: { fontSize: 19, fontFamily: Fonts.Inter600, flexShrink: 1 },
+  add: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingVertical: 12,
+    paddingLeft: 16,
+  },
+  addText: {
     color: theme.active,
     fontSize: 16,
     fontFamily: Fonts.Inter600,

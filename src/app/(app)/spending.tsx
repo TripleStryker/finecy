@@ -139,15 +139,16 @@ export default function SpendingPage() {
               spent={detail.spent}
               before={before.spent}
               budget={budget}
-            />
-            {hasBudget && (
-              <BudgetLink
-                month={month}
-                categoryId={category}
-                budget={budget}
-                onSaved={() => setVersion(version + 1)}
-              />
-            )}
+            >
+              {hasBudget && (
+                <BudgetLink
+                  month={month}
+                  categoryId={category}
+                  budget={budget}
+                  onSaved={() => setVersion(version + 1)}
+                />
+              )}
+            </AmountCard>
           </View>
 
           {hasGroups && (

@@ -5,6 +5,7 @@ import { themed, useTheme } from '@/constants/theme';
 import { formatMonth } from '@/helpers/dates';
 import { formatMoney } from '@/lib/money';
 import { shiftMonth } from '@/lib/monthSummary';
+import type { PropsWithChildren } from 'react';
 import { View } from 'react-native';
 
 type AmountCardProps = {
@@ -21,7 +22,8 @@ export default function AmountCard({
   spent,
   before,
   budget,
-}: AmountCardProps) {
+  children,
+}: PropsWithChildren<AmountCardProps>) {
   const theme = useTheme();
   const styles = useStyles();
 
@@ -78,6 +80,8 @@ export default function AmountCard({
           />
         </View>
       )}
+
+      {children}
     </View>
   );
 }
