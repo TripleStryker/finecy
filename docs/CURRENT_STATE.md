@@ -4,7 +4,8 @@ Date: 2026-12-23. Branch: `build/finecy-v1`.
 
 ## Confirmed on a phone
 
-- Installing the app on a Pixel 11 Pro XL, email sign-up, log-in and the empty dashboard.
+- Installing the app on a Pixel 11 Pro XL, email sign-up, log-in entering and
+  scanning a receipt, the receipt list and the dashboard totals.
 
 ## Written and tested without a phone
 
@@ -19,14 +20,13 @@ a local copy, and a walk through the screens in a browser with made-up data.
 
 ## Not checked yet
 
-- A real receipt read by OpenAI, and the photo upload and photo link against the online project.
-- The new screens and the camera on a phone.
-- Scanning needs an `OPENAI_API_KEY` secret in the Supabase project.
+- Long receipts with discounts, deposits or weighed goods.
+- Reopening a receipt and its photo on a phone.
 
 ## Online
 
 - Both migrations are applied, and `supabase/tests/receipts.sql` passed there.
-- `scan-receipt` version 1 is deployed. It has not handled a real request yet.
+- `scan-receipt` version 1 is deployed. It read a first real, one-item receipt correctly.
 
 ## Missing
 

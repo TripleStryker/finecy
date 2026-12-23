@@ -10,7 +10,7 @@ export type DraftItem = {
   unitPrice: string | null;
   discount: string | null;
   amount: string; // as typed; empty while unknown
-  categoryId: string;
+  categoryId: string; // empty until chosen
   omitted: boolean;
 };
 
@@ -39,7 +39,7 @@ export const newItem = (
   unitPrice: null,
   discount: null,
   amount: '',
-  categoryId: 'other',
+  categoryId: '',
   omitted: false,
   ...values,
 });
@@ -159,6 +159,9 @@ export function reviewDraft(draft: ReceiptDraft): Review {
   if (kept.some((item) => !item.title.trim())) {
     problems.push('Give every item a name');
   }
+  if (kept.some((item) => !item.categoryId)) {
+    problems.push('Choose a category for every item');
+  }
   if (kept.length > 0 && itemsTotal === null) {
     problems.push('Check the item amounts');
   }
@@ -193,7 +196,7 @@ export function savePayload(draft: ReceiptDraft) {
           ? null
           : parseAmount(item.discount, draft.currency),
       amount_minor: parseAmount(item.amount, draft.currency) ?? 0,
-      category_id: item.categoryId,
+      category_id: item.categoryId || 'other', // only a removed item can lack one
       omitted: item.omitted,
     })),
   };

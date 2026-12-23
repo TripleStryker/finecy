@@ -5,6 +5,8 @@ import { allocate, formatAmount, parseAmount } from '../src/lib/money.ts';
 import { shiftMonth, summarizeMonth } from '../src/lib/monthSummary.ts';
 import {
   draftFromScan,
+  emptyDraft,
+  newItem,
   reviewDraft,
   savePayload,
 } from '../src/lib/receiptDraft.ts';
@@ -226,4 +228,23 @@ test('M5, M6, M12, D1, R35: month totals', () => {
     [shiftMonth('2026-12', 1), shiftMonth('2027-01', -1)],
     ['2027-01', '2026-12'],
   );
+});
+
+test('an item typed by hand needs a category before saving', () => {
+  const draft = {
+    ...emptyDraft('id'),
+    merchant: 'Shop',
+    date: '2026-12-22',
+    total: '10',
+    items: [newItem('0', { title: 'Kebab', amount: '10' })],
+  };
+
+  assert.deepEqual(reviewDraft(draft).problems, [
+    'Choose a category for every item',
+  ]);
+  assert.equal(savePayload(draft), null);
+
+  draft.items[0].categoryId = 'food';
+  draft.items.push(newItem('1', { omitted: true }));
+  assert.equal(savePayload(draft)?.items[0].category_id, 'food');
 });

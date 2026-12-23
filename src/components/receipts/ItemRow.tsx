@@ -17,7 +17,9 @@ export default function ItemRow({
   onChange,
   onChooseCategory,
 }: ItemRowProps) {
-  const category = categoryById(item.categoryId).name;
+  const category = item.categoryId
+    ? categoryById(item.categoryId).name
+    : 'Choose a category';
   const quantity =
     item.quantity &&
     [item.quantity, item.unit, item.unitPrice && `× ${item.unitPrice}`]
@@ -48,9 +50,21 @@ export default function ItemRow({
           onChangeText={(title) => onChange({ title })}
         />
 
-        <BodyText style={styles.details}>
-          {[category, quantity, discount].filter(Boolean).join(' · ')}
-        </BodyText>
+        <Pressable
+          accessible={false}
+          disabled={item.omitted}
+          hitSlop={8}
+          onPress={onChooseCategory}
+        >
+          <BodyText
+            style={[
+              styles.details,
+              !item.categoryId && !item.omitted && { color: '#5AA4FE' },
+            ]}
+          >
+            {[category, quantity, discount].filter(Boolean).join(' · ')}
+          </BodyText>
+        </Pressable>
       </View>
 
       <TextInput
