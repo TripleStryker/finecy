@@ -18,6 +18,7 @@ import {
 } from '@/lib/receiptDraft';
 import {
   dropLocalDraft,
+  isProbablySaved,
   keepLocalDraft,
   loadLocalDraft,
   loadReceipt,
@@ -115,12 +116,26 @@ export default function ReceiptPage() {
   const difference = review.difference ?? 0;
   const show = (minor: number) => formatMoney(minor, draft.currency || 'EUR');
 
-  const save = async () => {
+  const save = async (evenIfSaved = false) => {
     if (!payload || saving) return;
 
     setSaving(true);
 
     try {
+      if (isDraft && !evenIfSaved && (await isProbablySaved(payload))) {
+        setSaving(false);
+        Alert.alert(
+          'You may have this receipt already',
+          'A saved receipt has the same store, date and total. Saving this one too would count the money twice.',
+          [
+            { text: 'Don’t save', style: 'cancel' },
+            { text: 'It’s a different one', onPress: () => save(true) },
+          ],
+        );
+
+        return;
+      }
+
       await saveReceipt(payload);
 
       if (isDraft) dropLocalDraft(userId);
@@ -190,7 +205,7 @@ export default function ReceiptPage() {
         <Pressable
           style={[styles.save, !payload && { opacity: 0.4 }]}
           disabled={!payload || saving}
-          onPress={save}
+          onPress={() => save()}
         >
           <BodyText style={{ fontFamily: Fonts.Inter700 }}>Save</BodyText>
         </Pressable>

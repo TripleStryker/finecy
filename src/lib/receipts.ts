@@ -4,6 +4,7 @@ import type { OwnCategory } from './categoryIndex';
 import type { Lesson, Remembered } from './categoryMemory';
 import { formatAmount } from './money';
 import { newItem, type ReceiptDraft, type savePayload } from './receiptDraft';
+import { placeKey } from './spending';
 import { storage } from './storage';
 import { supabase } from './supabase';
 
@@ -239,4 +240,26 @@ export async function remember(lessons: Lesson[]) {
   });
 
   if (error) throw error;
+}
+
+/** Whether another saved receipt has the same place, date and total: probably the same paper. */
+export async function isProbablySaved(
+  payload: NonNullable<ReturnType<typeof savePayload>>,
+) {
+  if (!payload.purchase_date) return false;
+
+  const { data, error } = await supabase
+    .from('receipts')
+    .select('id, transactions!inner(merchant)')
+    .neq('id', payload.id)
+    .eq('transactions.purchase_date', payload.purchase_date)
+    .eq('transactions.currency', payload.currency)
+    .eq('transactions.amount_minor', 0 - payload.total_minor);
+
+  if (error) throw error;
+
+  return data.some(
+    ({ transactions: entry }) =>
+      placeKey(entry.merchant) === placeKey(payload.merchant),
+  );
 }
