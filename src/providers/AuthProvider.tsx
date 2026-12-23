@@ -28,23 +28,31 @@ export default function AuthProvider({ children }: PropsWithChildren) {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    supabase.auth.onAuthStateChange(async (_event, session) => {
-      if (session) {
-        const { data } = await supabase
-          .from('profiles')
-          .select('*')
-          .eq('id', session.user.id)
-          .single();
+    const { data: listener } = supabase.auth.onAuthStateChange(
+      (_event, session) => {
+        // Supabase holds a lock while this callback runs, so the profile must be
+        // loaded after it returns, otherwise the app can freeze at sign-in.
+        setTimeout(async () => {
+          if (session) {
+            const { data } = await supabase
+              .from('profiles')
+              .select('*')
+              .eq('id', session.user.id)
+              .single();
 
-        setProfile(data);
-      }
+            setProfile(data);
+          } else {
+            setProfile(null);
+          }
 
-      setSession(session);
+          setSession(session);
 
-      setLoading(false);
-    });
+          setLoading(false);
+        }, 0);
+      },
+    );
 
-    supabase.auth.getSession();
+    return () => listener.subscription.unsubscribe();
   }, []);
 
   return (

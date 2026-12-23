@@ -20,31 +20,31 @@ export type Database = {
           original_data: Json | null;
           picture_id: string | null;
           updated_at: string;
-          user_id: string | null;
+          user_id: string;
         };
         Insert: {
           categories?: Json | null;
           created_at?: string;
           date_time?: string | null;
-          id?: number;
+          id?: never;
           name?: string | null;
           note?: string | null;
           original_data?: Json | null;
           picture_id?: string | null;
           updated_at?: string;
-          user_id?: string | null;
+          user_id?: string;
         };
         Update: {
           categories?: Json | null;
           created_at?: string;
           date_time?: string | null;
-          id?: number;
+          id?: never;
           name?: string | null;
           note?: string | null;
           original_data?: Json | null;
           picture_id?: string | null;
           updated_at?: string;
-          user_id?: string | null;
+          user_id?: string;
         };
         Relationships: [];
       };
