@@ -21,6 +21,8 @@ type MonthGridProps = {
   expected: Map<string, number>;
   /** Due dates that were paid on another day. */
   settled: Set<string>;
+  /** Days with an investment, made or planned. */
+  investments: Set<string>;
   today: string;
   chosen: string | null;
   onChoose: (date: string) => void;
@@ -32,6 +34,7 @@ export default function MonthGrid({
   days,
   expected,
   settled,
+  investments,
   today,
   chosen,
   onChoose,
@@ -54,6 +57,7 @@ export default function MonthGrid({
       spent !== 0 ? `${formatMoney(spent, 'EUR')} spent` : 'nothing spent',
       income > 0 && `${formatMoney(income, 'EUR')} income`,
       waiting > 0 && `${formatMoney(waiting, 'EUR')} expected`,
+      investments.has(date) && 'an investment',
       isSettled && 'an expected expense was paid on another day',
     ];
 
@@ -93,6 +97,9 @@ export default function MonthGrid({
           )}
           {waiting > 0 && (
             <View style={[styles.waiting, { borderColor: text }]} />
+          )}
+          {investments.has(date) && (
+            <View style={[styles.investment, { borderColor: color }]} />
           )}
           {income > 0 && (
             <View style={[styles.income, { borderColor: color }]} />
@@ -161,6 +168,15 @@ const useStyles = themed((theme) => ({
   today: { textDecorationLine: 'underline', fontFamily: Fonts.Inter600 },
   amount: { fontSize: 15, fontFamily: Fonts.Inter600 },
   tick: { position: 'absolute', top: 3, left: 3 },
+  investment: {
+    position: 'absolute',
+    bottom: 4,
+    right: 4,
+    width: 9,
+    height: 9,
+    borderRadius: 5,
+    borderWidth: 2,
+  },
   income: {
     position: 'absolute',
     top: 4,

@@ -3,54 +3,90 @@ import EntryForm, { emptyEntry } from '@/components/EntryForm';
 import Segments from '@/components/Segments';
 import { toCalendarDate } from '@/helpers/dates';
 import { useWork } from '@/helpers/useWork';
-import { acceptBill, loadBills } from '@/lib/billStore';
-import { deleteIncome, loadIncome, saveIncome } from '@/lib/ledger';
+import { acceptBill, acceptInvestment, loadBills } from '@/lib/billStore';
+import {
+  deleteIncome,
+  deleteInvestment,
+  loadEntry,
+  saveIncome,
+  saveInvestment,
+} from '@/lib/ledger';
+import { isInvestment } from '@/lib/bills';
 import { formatAmount, parseAmount } from '@/lib/money';
 import { savePayload, simpleDraft } from '@/lib/receiptDraft';
 import { isProbablySaved, newId, saveReceipt } from '@/lib/receipts';
 import { useDialog } from '@/providers/DialogProvider';
+import { useOptions } from '@/providers/OptionsProvider';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Toast } from 'toastify-react-native';
 
+type Kind = 'spending' | 'income' | 'investment';
+
+const TITLES: Record<Kind, string> = {
+  spending: 'Spending',
+  income: 'Income',
+  investment: 'Investment',
+};
+
+const FIELDS: Record<Kind, { nameLabel?: string; namePlaceholder?: string }> = {
+  spending: {},
+  income: {
+    nameLabel: 'Where it came from',
+    namePlaceholder: 'For example Salary',
+  },
+  investment: {
+    nameLabel: 'What you invest in',
+    namePlaceholder: 'For example Index fund',
+  },
+};
+
 const goBack = () => (router.canGoBack() ? router.back() : router.replace('/'));
 
 /**
- * Adds spending or income without a receipt, or changes the income with the given id.
- * With `bill` and `due`, it accepts that expected expense once, after the person changed it.
+ * Adds spending, income or an investment by hand, or changes the income or investment with the
+ * given id. With `bill` and `due`, it accepts that expected payment once, after a change.
  */
 export default function EntryPage() {
   const ask = useDialog();
   const {
-    id: incomeId,
+    id: entryId,
     date: startDate,
     bill: billId,
     due,
+    kind: startKind,
   } = useLocalSearchParams<{
     id?: string;
     date?: string;
     bill?: string;
     due?: string;
+    kind?: Kind;
   }>();
+  const { investing } = useOptions();
 
   // The same id is used for every try, so a repeated save never counts the money twice.
-  const [id] = useState(() => incomeId ?? newId());
-  const [isIncome, setIsIncome] = useState(!!incomeId);
+  const [id] = useState(() => entryId ?? newId());
+  const [kind, setKind] = useState<Kind>(startKind ?? 'spending');
+  const [isTakenOut, setIsTakenOut] = useState(false); // only for an investment
   const [values, setValues] = useState(() => emptyEntry(startDate));
   const { busy, setBusy, run } = useWork(
     goBack,
-    incomeId || billId ? 'Opening' : '',
+    entryId || billId ? 'Opening' : '',
   );
 
   useEffect(() => {
     const load = async () => {
-      if (incomeId) {
-        const income = await loadIncome(incomeId);
+      if (entryId) {
+        const entry = await loadEntry(entryId);
+        const amount = entry.amount_minor;
+
+        setKind(entry.kind === 'investment' ? 'investment' : 'income');
+        setIsTakenOut(amount > 0);
 
         return {
-          name: income.merchant,
-          amountText: formatAmount(income.amount_minor),
-          date: income.purchase_date,
+          name: entry.merchant,
+          amountText: formatAmount(Math.abs(amount)),
+          date: entry.purchase_date,
           categoryId: '',
         };
       }
@@ -61,15 +97,17 @@ export default function EntryPage() {
       if (!bill || !due)
         throw new Error('This expense is not expected any more');
 
+      setKind(isInvestment(bill) ? 'investment' : 'spending');
+
       return {
         name: bill.name,
         amountText: formatAmount(bill.amount_minor),
         date: due < today ? due : today,
-        categoryId: bill.category_id,
+        categoryId: bill.category_id ?? '',
       };
     };
 
-    if (!incomeId && !billId) return;
+    if (!entryId && !billId) return;
 
     load()
       .then((loaded) => {
@@ -84,18 +122,35 @@ export default function EntryPage() {
         });
         goBack();
       });
-  }, [incomeId, billId, due, setBusy]);
+  }, [entryId, billId, due, setBusy]);
 
   const { name, amountText, date, categoryId } = values;
   const amount = parseAmount(amountText);
   const ready =
-    !!name.trim() && !!amount && amount > 0 && (isIncome || !!categoryId);
+    !!name.trim() &&
+    !!amount &&
+    amount > 0 &&
+    (kind !== 'spending' || !!categoryId);
 
   const save = (evenIfSaved = false) =>
     run('Saving', async () => {
       if (!ready || !amount) return null;
 
-      if (isIncome) {
+      if (kind === 'investment') {
+        const investment = {
+          id,
+          name: name.trim(),
+          date,
+          amount: isTakenOut ? 0 - amount : amount,
+        };
+
+        if (billId && due) await acceptInvestment(billId, due, investment);
+        else await saveInvestment(investment);
+
+        return 'Investment saved';
+      }
+
+      if (kind === 'income') {
         await saveIncome({ id, source: name.trim(), date, amount });
 
         return 'Income saved';
@@ -129,7 +184,7 @@ export default function EntryPage() {
 
   const remove = () =>
     ask({
-      title: 'Delete this income?',
+      title: `Delete this ${kind}?`,
       message: 'This cannot be undone.',
       actions: [
         { text: 'Keep it' },
@@ -137,9 +192,11 @@ export default function EntryPage() {
           text: 'Delete',
           onPress: () =>
             run('Deleting', async () => {
-              await deleteIncome(id);
+              await (kind === 'income'
+                ? deleteIncome(id)
+                : deleteInvestment(id));
 
-              return 'Income deleted';
+              return `${TITLES[kind]} deleted`;
             }),
         },
       ],
@@ -148,40 +205,49 @@ export default function EntryPage() {
   return (
     <EntryForm
       title={
-        incomeId ? 'Income' : billId ? 'Change it this time' : 'Add by hand'
+        entryId ? TITLES[kind] : billId ? 'Change it this time' : 'Add by hand'
       }
       fallback="/"
       top={
-        !incomeId &&
-        !billId && (
-          <Segments
-            options={[
-              { id: 'spending', name: 'Spending' },
-              { id: 'income', name: 'Income' },
-            ]}
-            chosen={isIncome ? 'income' : 'spending'}
-            onChoose={(kind) => setIsIncome(kind === 'income')}
-          />
-        )
+        <>
+          {!entryId && !billId && (
+            <Segments
+              options={(['spending', 'income', 'investment'] as const)
+                .filter(
+                  (one) => one !== 'investment' || investing || one === kind,
+                )
+                .map((one) => ({ id: one, name: TITLES[one] }))}
+              chosen={kind}
+              onChoose={setKind}
+            />
+          )}
+          {kind === 'investment' && !billId && (
+            <Segments
+              options={[
+                { id: 'in', name: 'Put in' },
+                { id: 'out', name: 'Taken out' },
+              ]}
+              chosen={isTakenOut ? 'out' : 'in'}
+              onChoose={(way) => setIsTakenOut(way === 'out')}
+            />
+          )}
+        </>
       }
       values={values}
       onChange={setValues}
-      hasCategory={!isIncome}
-      {...(isIncome && {
-        nameLabel: 'Where it came from',
-        namePlaceholder: 'For example Salary',
-      })}
+      hasCategory={kind === 'spending'}
+      {...FIELDS[kind]}
       busy={busy}
     >
       <Button
-        text={isIncome ? 'Save income' : 'Save spending'}
+        text={`Save ${kind}`}
         disabled={!ready || !!busy}
         style={{ marginTop: 12 }}
         onPress={() => save()}
       />
 
-      {incomeId && (
-        <Button text="Delete income" kind="outline" onPress={remove} />
+      {entryId && (
+        <Button text={`Delete ${kind}`} kind="outline" onPress={remove} />
       )}
     </EntryForm>
   );

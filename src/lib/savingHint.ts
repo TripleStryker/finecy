@@ -1,5 +1,5 @@
 import { BUILT_IN } from './categoryIndex.ts';
-import { monthOf, type LedgerEntry } from './monthSummary.ts';
+import { isSpending, monthOf, type LedgerEntry } from './monthSummary.ts';
 
 /** Spending most people can cut without missing something they need. */
 const EASY_TO_CUT = [
@@ -21,7 +21,7 @@ export function savingHint(
 
   for (const entry of entries) {
     if (
-      entry.kind === 'income' ||
+      !isSpending(entry) ||
       entry.currency !== 'EUR' ||
       monthOf(entry.purchase_date) !== month
     )

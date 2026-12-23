@@ -2,6 +2,7 @@ import { useTheme } from '@/constants/theme';
 import { useAuth } from '@/providers/AuthProvider';
 import CategoriesProvider from '@/providers/CategoriesProvider';
 import DialogProvider from '@/providers/DialogProvider';
+import OptionsProvider from '@/providers/OptionsProvider';
 import { Redirect, Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 
@@ -18,16 +19,18 @@ export default function AppLayout() {
     <CategoriesProvider key={session.user.id}>
       <StatusBar style="auto" />
 
-      <DialogProvider>
-        <Stack
-          screenOptions={{
-            headerShown: false,
-            contentStyle: { backgroundColor: background },
-          }}
-        >
-          <Stack.Screen name="(tabs)" />
-        </Stack>
-      </DialogProvider>
+      <OptionsProvider>
+        <DialogProvider>
+          <Stack
+            screenOptions={{
+              headerShown: false,
+              contentStyle: { backgroundColor: background },
+            }}
+          >
+            <Stack.Screen name="(tabs)" />
+          </Stack>
+        </DialogProvider>
+      </OptionsProvider>
     </CategoriesProvider>
   );
 }

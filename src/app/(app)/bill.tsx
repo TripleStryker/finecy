@@ -5,12 +5,19 @@ import Segments from '@/components/Segments';
 import { useTheme } from '@/constants/theme';
 import { toCalendarDate } from '@/helpers/dates';
 import { useWork } from '@/helpers/useWork';
-import { EVERY, nextDue, type Bill, type Every } from '@/lib/bills';
+import {
+  EVERY,
+  isInvestment,
+  nextDue,
+  type Bill,
+  type Every,
+} from '@/lib/bills';
 import { declineBill, deleteBill, loadBills, saveBill } from '@/lib/billStore';
 import { formatAmount, parseAmount } from '@/lib/money';
 import { newId } from '@/lib/receipts';
 import { useAuth } from '@/providers/AuthProvider';
 import { useDialog } from '@/providers/DialogProvider';
+import { useOptions } from '@/providers/OptionsProvider';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Toast } from 'toastify-react-native';
@@ -23,14 +30,21 @@ export default function BillPage() {
   const theme = useTheme();
   const ask = useDialog();
   const { session } = useAuth();
-  const { id: billId, date: startDate } = useLocalSearchParams<{
+  const { investing } = useOptions();
+  const {
+    id: billId,
+    date: startDate,
+    kind,
+  } = useLocalSearchParams<{
     id?: string;
     date?: string;
+    kind?: 'investment';
   }>();
 
   const [id] = useState(() => billId ?? newId());
   const [bill, setBill] = useState<Bill | null>(null);
   const [every, setEvery] = useState<Every>('month');
+  const [isPlan, setIsPlan] = useState(kind === 'investment');
   const [values, setValues] = useState(() => emptyEntry(startDate));
   const [shownDate, setShownDate] = useState('');
   const { busy, setBusy, run } = useWork(goBack, billId ? 'Opening' : '');
@@ -48,13 +62,14 @@ export default function BillPage() {
           nextDue(found, toCalendarDate(new Date())) ?? found.starts_on;
 
         setBill(found);
+        setIsPlan(isInvestment(found));
         setEvery(found.every);
         setShownDate(next);
         setValues({
           name: found.name,
           amountText: formatAmount(found.amount_minor),
           date: next,
-          categoryId: found.category_id,
+          categoryId: found.category_id ?? '',
         });
         setBusy('');
       })
@@ -70,7 +85,10 @@ export default function BillPage() {
 
   const amount = parseAmount(values.amountText);
   const ready =
-    !!values.name.trim() && !!amount && amount > 0 && !!values.categoryId;
+    !!values.name.trim() &&
+    !!amount &&
+    amount > 0 &&
+    (isPlan || !!values.categoryId);
 
   const save = () =>
     run('Saving', async () => {
@@ -84,19 +102,18 @@ export default function BillPage() {
         id,
         name: values.name.trim(),
         amount_minor: amount,
-        category_id: values.categoryId,
+        category_id: isPlan ? null : values.categoryId,
         every,
         starts_on: isSameRhythm ? bill.starts_on : values.date,
       });
 
-      return 'Expected expense saved';
+      return isPlan ? 'Planned investment saved' : 'Expected expense saved';
     });
 
   const remove = () =>
     ask({
       title: `Stop expecting ${bill?.name}?`,
-      message:
-        'It disappears from the calendar. Spending you already added stays.',
+      message: 'It disappears from the calendar. What you already added stays.',
       actions: [
         { text: 'Keep it' },
         {
@@ -104,9 +121,12 @@ export default function BillPage() {
           onPress: () =>
             run('Removing', async () => {
               await deleteBill(id);
-              if (session && bill) declineBill(session.user.id, bill.name);
+              if (session && bill && !isPlan)
+                declineBill(session.user.id, bill.name);
 
-              return 'Expected expense removed';
+              return isPlan
+                ? 'Planned investment removed'
+                : 'Expected expense removed';
             }),
         },
       ],
@@ -114,11 +134,34 @@ export default function BillPage() {
 
   return (
     <EntryForm
-      title={billId ? 'Expected expense' : 'New expected expense'}
+      title={
+        isPlan
+          ? billId
+            ? 'Planned investment'
+            : 'New planned investment'
+          : billId
+            ? 'Expected expense'
+            : 'New expected expense'
+      }
+      top={
+        investing &&
+        !billId && (
+          <Segments
+            options={[
+              { id: 'expense', name: 'Expense' },
+              { id: 'investment', name: 'Investment' },
+            ]}
+            chosen={isPlan ? 'investment' : 'expense'}
+            onChoose={(chosen) => setIsPlan(chosen === 'investment')}
+          />
+        )
+      }
+      hasCategory={!isPlan}
+      namePlaceholder={isPlan ? 'For example Index fund' : undefined}
       fallback="/calendar"
       values={values}
       onChange={setValues}
-      nameLabel="Place or what it is for"
+      nameLabel={isPlan ? 'What you invest in' : 'Place or what it is for'}
       dateLabel={billId ? 'Next due date' : 'First due date'}
       allowFuture
       busy={busy}
@@ -129,8 +172,8 @@ export default function BillPage() {
       <Segments options={EVERY} chosen={every} onChoose={setEvery} />
 
       <BodyText style={{ color: theme.muted, fontSize: 15, lineHeight: 21 }}>
-        It waits in your calendar on each due date. It counts as spent only when
-        you add it.
+        It waits in your calendar on each due date. It counts as{' '}
+        {isPlan ? 'invested' : 'spent'} only when you add it.
       </BodyText>
 
       <Button

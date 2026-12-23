@@ -1,5 +1,5 @@
 import { BUILT_IN, type CategoryIndex } from './categoryIndex.ts';
-import { monthOf } from './monthSummary.ts';
+import { isSpending, monthOf } from './monthSummary.ts';
 
 export type Purchase = {
   kind: string;
@@ -92,7 +92,7 @@ export function spendingDetail(
 
     if (
       !receipt ||
-      purchase.kind === 'income' ||
+      !isSpending(purchase) ||
       purchase.currency !== 'EUR' ||
       monthOf(date) !== month ||
       (place && placeKey(merchant) !== place)

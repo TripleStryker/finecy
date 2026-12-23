@@ -4,7 +4,8 @@ import { useCategories } from '@/providers/CategoriesProvider';
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { View } from 'react-native';
 
-export default function CategoryBadge({ id }: { id: string }) {
+/** The icon of a category, or of an investment, which has none. */
+export default function CategoryBadge({ id }: { id: string | null }) {
   const { categories } = useCategories();
   const { badge, onBadge } = useTheme();
 
@@ -20,7 +21,9 @@ export default function CategoryBadge({ id }: { id: string }) {
       }}
     >
       <MaterialCommunityIcons
-        name={categoryIcon(id, categories.main(id))}
+        name={
+          id === null ? 'chart-line' : categoryIcon(id, categories.main(id))
+        }
         size={22}
         color={onBadge}
       />

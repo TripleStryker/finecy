@@ -23,7 +23,12 @@ export type Database = {
         Relationships: [];
       };
       bill_marks: {
-        Row: { bill_id: string; due_on: string; receipt_id: string | null };
+        Row: {
+          bill_id: string;
+          due_on: string;
+          receipt_id: string | null;
+          transaction_id: string | null;
+        };
         Insert: never;
         Update: never;
         Relationships: [
@@ -32,6 +37,13 @@ export type Database = {
             columns: ['bill_id'];
             isOneToOne: false;
             referencedRelation: 'bills';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'bill_marks_transaction_id_fkey';
+            columns: ['transaction_id'];
+            isOneToOne: false;
+            referencedRelation: 'transactions';
             referencedColumns: ['id'];
           },
           {
@@ -46,7 +58,7 @@ export type Database = {
       bills: {
         Row: {
           amount_minor: number;
-          category_id: string;
+          category_id: string | null;
           created_at: string;
           every: string;
           id: string;
@@ -201,6 +213,8 @@ export type Database = {
           avatar_url: string | null;
           full_name: string | null;
           id: string;
+          investing: boolean;
+          weekly_amount: boolean;
           updated_at: string | null;
           username: string | null;
         };
@@ -208,6 +222,8 @@ export type Database = {
           avatar_url?: string | null;
           full_name?: string | null;
           id: string;
+          investing?: boolean;
+          weekly_amount?: boolean;
           updated_at?: string | null;
           username?: string | null;
         };
@@ -215,6 +231,8 @@ export type Database = {
           avatar_url?: string | null;
           full_name?: string | null;
           id?: string;
+          investing?: boolean;
+          weekly_amount?: boolean;
           updated_at?: string | null;
           username?: string | null;
         };
@@ -270,6 +288,37 @@ export type Database = {
       };
       skip_bill: {
         Args: { p_bill_id: string; p_due_on: string; p_skipped: boolean };
+        Returns: undefined;
+      };
+      save_investment: {
+        Args: {
+          p_id: string;
+          p_name: string;
+          p_date: string;
+          p_amount_minor: number;
+        };
+        Returns: undefined;
+      };
+      delete_investment: { Args: { p_id: string }; Returns: undefined };
+      save_investment_plan: {
+        Args: {
+          p_id: string;
+          p_name: string;
+          p_amount_minor: number;
+          p_every: string;
+          p_starts_on: string;
+        };
+        Returns: undefined;
+      };
+      accept_investment: {
+        Args: {
+          p_bill_id: string;
+          p_due_on: string;
+          p_id: string;
+          p_name: string;
+          p_date: string;
+          p_amount_minor: number;
+        };
         Returns: undefined;
       };
       undo_bill_payment: {

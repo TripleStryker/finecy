@@ -6,6 +6,7 @@ import { dropLocalDraft } from '@/lib/receipts';
 import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/providers/AuthProvider';
 import { dropCachedCategories } from '@/providers/CategoriesProvider';
+import { useOptions } from '@/providers/OptionsProvider';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router, type Href } from 'expo-router';
 import type { ComponentProps } from 'react';
@@ -43,6 +44,7 @@ export default function ProfilePage() {
   const insets = useSafeAreaInsets();
   const theme = useTheme();
   const { session } = useAuth();
+  const { investing } = useOptions();
 
   return (
     <View
@@ -65,6 +67,20 @@ export default function ProfilePage() {
           details="Make your own, and see what Finecy remembers"
           href="/categories"
         />
+        <LinkRow
+          icon="options-outline"
+          text="Options"
+          details="A weekly amount, and investing"
+          href="/options"
+        />
+        {investing && (
+          <LinkRow
+            icon="trending-up"
+            text="Investing"
+            details="What you put in, and what you plan"
+            href="/investing"
+          />
+        )}
         <LinkRow
           icon="help-circle-outline"
           text="How Finecy works"

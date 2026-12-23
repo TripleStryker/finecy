@@ -3,7 +3,7 @@ import Fonts from '@/constants/Fonts';
 import { themed, useTheme } from '@/constants/theme';
 import { formatDayShort } from '@/helpers/dates';
 import { useWork } from '@/helpers/useWork';
-import type { Paid } from '@/lib/bills';
+import { isInvestment, type Paid } from '@/lib/bills';
 import { undoPayment } from '@/lib/billStore';
 import { formatMoney } from '@/lib/money';
 import { useDialog } from '@/providers/DialogProvider';
@@ -30,16 +30,20 @@ export default function PaidCard({
   const ask = useDialog();
   const { busy, run } = useWork(onChanged);
   const isElsewhere = paidOn !== date;
+  const isPlan = isInvestment(bill);
+  const verb = isPlan ? 'Invested' : 'Paid';
   const money = formatMoney(amount, 'EUR');
 
   const undo = () =>
     ask({
-      title: `Undo paying ${bill.name}?`,
-      message: `${money} on ${formatDayShort(paidOn, today)} is removed from your spending, and ${bill.name} waits for you on ${formatDayShort(date, today)} again.`,
+      title: isPlan
+        ? `Undo investing in ${bill.name}?`
+        : `Undo paying ${bill.name}?`,
+      message: `${money} on ${formatDayShort(paidOn, today)} is removed from your ${isPlan ? 'investments' : 'spending'}, and ${bill.name} waits for you on ${formatDayShort(date, today)} again.`,
       actions: [
         { text: 'Keep it' },
         {
-          text: 'Undo payment',
+          text: isPlan ? 'Undo investment' : 'Undo payment',
           onPress: () =>
             run('Undoing', async () => {
               await undoPayment(bill.id, date);
@@ -58,8 +62,8 @@ export default function PaidCard({
           <BodyText style={styles.name}>{bill.name}</BodyText>
           <BodyText style={styles.details}>
             {isElsewhere
-              ? `Paid on ${formatDayShort(paidOn, today)}, and counted there`
-              : 'Paid on its day'}
+              ? `${verb} on ${formatDayShort(paidOn, today)}, and counted there`
+              : `${verb} on its day`}
           </BodyText>
         </View>
         <BodyText style={[styles.name, isElsewhere && { color: theme.muted }]}>
@@ -76,13 +80,15 @@ export default function PaidCard({
           <BodyText style={styles.linkText}>
             {isElsewhere
               ? `Go to ${formatDayShort(paidOn, today)}`
-              : 'Open payment'}
+              : isPlan
+                ? 'Open investment'
+                : 'Open payment'}
           </BodyText>
         </Pressable>
         <Pressable
           style={styles.link}
           accessibilityRole="button"
-          accessibilityLabel={`Undo paying ${bill.name}`}
+          accessibilityLabel={`Undo ${bill.name}`}
           disabled={!!busy}
           onPress={undo}
         >

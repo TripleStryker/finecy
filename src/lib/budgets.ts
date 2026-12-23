@@ -1,5 +1,5 @@
 import { BUILT_IN } from './categoryIndex.ts';
-import { monthOf, type LedgerEntry } from './monthSummary.ts';
+import { isSpending, monthOf, type LedgerEntry } from './monthSummary.ts';
 
 export type BudgetRow = {
   category_id: string | null;
@@ -39,7 +39,7 @@ export function spentOn(
   return entries
     .filter(
       (entry) =>
-        entry.kind !== 'income' &&
+        isSpending(entry) &&
         entry.currency === 'EUR' &&
         monthOf(entry.purchase_date) === month,
     )

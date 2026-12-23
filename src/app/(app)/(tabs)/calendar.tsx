@@ -17,8 +17,10 @@ import {
   toCalendarDate,
 } from '@/helpers/dates';
 import {
+  isInvestment,
   openIn,
   paymentsOf,
+  shownBills,
   skippedIn,
   suggestBills,
   waitingNow,
@@ -33,6 +35,7 @@ import { formatMoney } from '@/lib/money';
 import { monthOf, shiftMonth } from '@/lib/monthSummary';
 import { useAuth } from '@/providers/AuthProvider';
 import { useCategories } from '@/providers/CategoriesProvider';
+import { useOptions } from '@/providers/OptionsProvider';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
@@ -43,8 +46,15 @@ type Entry = Awaited<ReturnType<typeof loadEntries>>[number];
 
 const openEntry = ({ id, kind, receipts }: Entry) => {
   if (receipts) router.push(`/receipts/${receipts.id}`);
-  else if (kind === 'income')
+  else if (kind !== 'expense')
     router.push({ pathname: '/entry', params: { id } });
+};
+
+const describeKind = (kind: string, amount: number) => {
+  if (kind === 'income') return 'Income';
+  if (kind !== 'investment') return undefined;
+
+  return amount < 0 ? 'Taken out of investments' : 'Investment';
 };
 
 export default function CalendarPage() {
@@ -53,6 +63,7 @@ export default function CalendarPage() {
   const styles = useStyles();
   const { session } = useAuth();
   const { categories } = useCategories();
+  const { investing } = useOptions();
   const userId = session?.user.id ?? '';
   const today = toCalendarDate(new Date());
 
@@ -60,8 +71,8 @@ export default function CalendarPage() {
   const [chosen, setChosen] = useState<string | null>(today);
   const [category, setCategory] = useState<string | null>(null);
   const [choosing, setChoosing] = useState(false);
-  const [entries, setEntries] = useState<Entry[] | null>(null);
-  const [bills, setBills] = useState<Bill[]>([]);
+  const [allEntries, setEntries] = useState<Entry[] | null>(null);
+  const [allBills, setBills] = useState<Bill[]>([]);
   const [declined, setDeclined] = useState(() => declinedBills(userId));
   const [version, setVersion] = useState(0); // goes up when something here changes
   const [failed, setFailed] = useState(false);
@@ -105,6 +116,10 @@ export default function CalendarPage() {
     setChosen(date);
   };
 
+  const entries =
+    allEntries &&
+    allEntries.filter(({ kind }) => investing || kind !== 'investment');
+  const bills = shownBills(allBills, investing);
   const days = daysIn(entries ?? [], month, category, categories);
   const spent = [...days.values()].reduce((sum, day) => sum + day.spent, 0);
   const without = daysWithoutSpending(days, month, today);
@@ -115,16 +130,25 @@ export default function CalendarPage() {
   const isThisMonth = month === monthOf(today);
   const isShown = ({ bill }: Due) =>
     !category ||
-    bill.category_id === category ||
-    categories.main(bill.category_id) === category;
+    (bill.category_id !== null &&
+      (bill.category_id === category ||
+        categories.main(bill.category_id) === category));
   const open = openIn(bills, month).filter(isShown);
   const expected = new Map<string, number>();
 
   for (const { bill, date } of open) {
+    if (isInvestment(bill)) continue;
+
     expected.set(date, (expected.get(date) ?? 0) + bill.amount_minor);
   }
 
   const stillExpected = [...expected.values()].reduce((a, b) => a + b, 0);
+  const investments = new Set([
+    ...[...days].flatMap(([date, { invested }]) =>
+      invested === null ? [] : [date],
+    ),
+    ...open.filter(({ bill }) => isInvestment(bill)).map(({ date }) => date),
+  ]);
   const onDay = ({ date }: Due) => date === chosen;
   const openToday = open.filter(onDay);
   const skippedToday = skippedIn(bills, month).filter(isShown).filter(onDay);
@@ -209,6 +233,7 @@ export default function CalendarPage() {
         days={days}
         expected={expected}
         settled={new Set(paidElsewhere.map(({ date }) => date))}
+        investments={investments}
         today={today}
         chosen={chosen}
         onChoose={setChosen}
@@ -224,6 +249,7 @@ export default function CalendarPage() {
       {entries &&
         !failed &&
         (month <= monthOf(today) ||
+          investments.size > 0 ||
           stillExpected > 0 ||
           paidElsewhere.length > 0) && (
           <BodyText style={styles.hint}>
@@ -235,6 +261,7 @@ export default function CalendarPage() {
               'A tick marks an expected expense that was paid on another day. '}
             Amounts are in whole euros
             {category ? '' : ', and a gold dot marks income'}.
+            {investments.size > 0 && ' A ring marks an investment.'}
           </BodyText>
         )}
 
@@ -266,7 +293,7 @@ export default function CalendarPage() {
           {settledToday.map((paid) => paidCard(paid, () => goTo(paid.paidOn)))}
 
           {day?.entries.map(({ entry, amount }) => {
-            const paid = entry.receipts && payments.get(entry.receipts.id);
+            const paid = payments.get(entry.id);
 
             if (paid && paid.date === chosen) {
               return paidCard({ ...paid, amount }, () => openEntry(entry));
@@ -276,8 +303,10 @@ export default function CalendarPage() {
               <View key={entry.id}>
                 <SpendingLine
                   label={entry.merchant}
-                  details={entry.kind === 'income' ? 'Income' : undefined}
-                  spent={amount}
+                  details={describeKind(entry.kind, amount)}
+                  spent={
+                    entry.kind === 'investment' ? Math.abs(amount) : amount
+                  }
                   onPress={() => openEntry(entry)}
                 />
                 {paid && (

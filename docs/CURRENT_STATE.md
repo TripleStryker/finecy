@@ -35,6 +35,14 @@ a local copy, and a walk through the screens in a browser with made-up data.
   about the same amount at one place are suggested. Declined suggestions are remembered on the phone only.
 - Money counts once, on the day it was paid. A due date paid on another day shows a tick and links to the
   payment, and the payment links back. Undoing removes the spending (`undo_bill_payment`).
+- Price changes compare a product only with itself at the same shop, before discounts and per kilo when
+  weighed (`src/lib/prices.ts`). Doubtful prices and jumps of more than half are left out. A sale price that the receipt does not
+  mark as a discount cannot be told from a new price.
+- Investing and the weekly amount are options, off at first and stored in `profiles` (`useOptions()`).
+- An investment is a ledger entry of its own kind, negative when money is put in. It is never spending: use
+  `isSpending()`, not a check for income. A planned one is a bill without a category.
+- Safe to spend this week (`src/lib/weekly.ts`) shares the monthly budget, less expected expenses, over the
+  days left from Monday or the 1st. Money left over or overspent is spread over the coming weeks.
 - Say that something worked with `sayDone()` from `src/helpers/notify.ts`; it appears above the tabs.
 - Questions use the app's own dialog: `useDialog()` from `src/providers/DialogProvider.tsx`, not `Alert`.
 - The look follows the phone's light or dark setting. All colours are in `src/constants/theme.ts`;
@@ -67,5 +75,5 @@ a local copy, and a walk through the screens in a browser with made-up data.
 
 - `npm test`, `npm run lint`, `npx tsc --noEmit`
 - `deno test --allow-env --no-lock supabase/tests/scan-receipt.test.ts`
-- `supabase/tests/receipts.sql`, `categories.sql`, `budgets.sql` and `bills.sql` in a database with the migrations applied (they roll back).
+- `supabase/tests/receipts.sql`, `categories.sql`, `budgets.sql`, `bills.sql` and `investing.sql` in a database with the migrations applied (they roll back).
   `discard.sql` runs only on a local copy

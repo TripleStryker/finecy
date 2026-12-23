@@ -6,8 +6,8 @@ import Fonts from '@/constants/Fonts';
 import { themed } from '@/constants/theme';
 import { formatDay, formatDayShort } from '@/helpers/dates';
 import { useWork } from '@/helpers/useWork';
-import { describeEvery, type Due } from '@/lib/bills';
-import { acceptBill, skipBill } from '@/lib/billStore';
+import { describeEvery, isInvestment, type Due } from '@/lib/bills';
+import { acceptBill, acceptInvestment, skipBill } from '@/lib/billStore';
 import { formatAmount, formatMoney } from '@/lib/money';
 import { savePayload, simpleDraft } from '@/lib/receiptDraft';
 import { isProbablySaved, newId } from '@/lib/receipts';
@@ -40,6 +40,7 @@ export default function DueCard({
   const [id] = useState(newId); // the same for every tap, so it is never added twice
   const { busy, run } = useWork(onChanged);
   const [askingDate, setAskingDate] = useState(false);
+  const isPlan = isInvestment(bill);
   const isEarly = date > today;
 
   const skip = (skipped: boolean) =>
@@ -53,6 +54,21 @@ export default function DueCard({
 
   const accept = (paidOn: string, evenIfSaved = false) =>
     run('Saving', async () => {
+      const day = formatDayShort(paidOn, today);
+
+      if (!bill.category_id) {
+        await acceptInvestment(bill.id, date, {
+          id,
+          name: bill.name,
+          date: paidOn,
+          amount: bill.amount_minor,
+        });
+
+        return paidOn === date
+          ? `${bill.name} added to your investments`
+          : `Invested in ${bill.name} on ${day}`;
+      }
+
       const payload = savePayload(
         simpleDraft(id, {
           name: bill.name,
@@ -84,7 +100,7 @@ export default function DueCard({
 
       return paidOn === date
         ? `${bill.name} added to ${categories.name(bill.category_id)}`
-        : `${bill.name} paid on ${formatDayShort(paidOn, today)}`;
+        : `${bill.name} paid on ${day}`;
     });
 
   return (
@@ -117,8 +133,10 @@ export default function DueCard({
           <Button
             text={
               isEarly
-                ? 'Already paid'
-                : `Add €${formatAmount(bill.amount_minor)}`
+                ? isPlan
+                  ? 'Already invested'
+                  : 'Already paid'
+                : `${isPlan ? 'Invest' : 'Add'} €${formatAmount(bill.amount_minor)}`
             }
             kind={isEarly ? 'outline' : 'gold'}
             style={styles.add}

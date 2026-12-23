@@ -1,9 +1,11 @@
 import { BUILT_IN } from './categoryIndex.ts';
-import { monthOf, type LedgerEntry } from './monthSummary.ts';
+import { isSpending, monthOf, type LedgerEntry } from './monthSummary.ts';
 
 export type CalendarDay<T> = {
   spent: number;
   income: number;
+  /** Put into investments, less what was taken out. Null on a day without any. */
+  invested: number | null;
   /** `amount` is the part that belongs to the chosen category, or the whole entry. */
   entries: { entry: T; amount: number }[];
 };
@@ -28,7 +30,7 @@ export function weeksOf(month: string) {
   );
 }
 
-/** Spending and income in euros per date. With a category, only that category's spending. */
+/** Spending, income and investments in euros per date. With a category, only that category's spending. */
 export function daysIn<T extends LedgerEntry & { amount_minor: number }>(
   entries: T[],
   month: string,
@@ -40,11 +42,12 @@ export function daysIn<T extends LedgerEntry & { amount_minor: number }>(
   for (const entry of entries) {
     const { purchase_date: date } = entry;
     const isIncome = entry.kind === 'income';
+    const isInvestment = entry.kind === 'investment';
 
     if (
       entry.currency !== 'EUR' ||
       monthOf(date) !== month ||
-      (isIncome && categoryId)
+      (categoryId && !isSpending(entry))
     )
       continue;
 
@@ -60,11 +63,17 @@ export function daysIn<T extends LedgerEntry & { amount_minor: number }>(
       : categoryId
         ? parts.reduce((sum, part) => sum - part.amount_minor, 0)
         : 0 - entry.amount_minor;
-    const day = days.get(date) ?? { spent: 0, income: 0, entries: [] };
+    const day = days.get(date) ?? {
+      spent: 0,
+      income: 0,
+      invested: null,
+      entries: [],
+    };
 
     days.set(date, {
-      spent: day.spent + (isIncome ? 0 : amount),
+      spent: day.spent + (isSpending(entry) ? amount : 0),
       income: day.income + (isIncome ? amount : 0),
+      invested: isInvestment ? (day.invested ?? 0) + amount : day.invested,
       entries: [...day.entries, { entry, amount }],
     });
   }

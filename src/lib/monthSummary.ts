@@ -13,6 +13,10 @@ export type CategoryTotal = {
   refunds: { amount: number; date: string }[];
 };
 
+/** Income is money coming in, and an investment is still the person's money. Neither is spending. */
+export const isSpending = ({ kind }: { kind: string }) =>
+  kind === 'expense' || kind === 'refund';
+
 export const monthOf = (date: string) => date.slice(0, 7);
 
 export function shiftMonth(month: string, by: number) {
@@ -29,8 +33,7 @@ export function summarizeMonth(
   categories = BUILT_IN,
 ) {
   const inMonth = entries.filter(
-    (entry) =>
-      entry.kind !== 'income' && monthOf(entry.purchase_date) === month,
+    (entry) => isSpending(entry) && monthOf(entry.purchase_date) === month,
   );
   const euro = inMonth.filter((entry) => entry.currency === 'EUR');
   const totals = new Map<string, CategoryTotal>();
@@ -82,5 +85,21 @@ export function incomeIn<T extends LedgerEntry & { amount_minor: number }>(
   return {
     entries: income,
     total: income.reduce((sum, entry) => sum + entry.amount_minor, 0),
+  };
+}
+
+/** Money put into investments in a month, less what was taken out. */
+export function investedIn(
+  entries: (LedgerEntry & { amount_minor: number })[],
+  month: string,
+) {
+  const investments = entries.filter(
+    (entry) =>
+      entry.kind === 'investment' && monthOf(entry.purchase_date) === month,
+  );
+
+  return {
+    count: investments.length,
+    total: investments.reduce((sum, entry) => sum - entry.amount_minor, 0),
   };
 }

@@ -2,6 +2,8 @@ import { budgetsIn } from './budgets';
 import { messageFor } from './receipts';
 import { supabase } from './supabase';
 
+const PAGE = 1000; // the most rows one request returns
+
 /** Turns a refusal from the database into a message for the person. */
 export const check = (error: { message: string } | null) => {
   if (error) {
@@ -54,12 +56,13 @@ export async function saveBudget(
   check(error);
 }
 
-export async function loadIncome(id: string) {
+/** Income or an investment, to change it. */
+export async function loadEntry(id: string) {
   const { data, error } = await supabase
     .from('transactions')
-    .select('merchant, purchase_date, amount_minor')
+    .select('kind, merchant, purchase_date, amount_minor')
     .eq('id', id)
-    .eq('kind', 'income')
+    .in('kind', ['income', 'investment'])
     .single();
 
   if (error) throw error;
@@ -85,6 +88,59 @@ export async function saveIncome(income: {
 
 export async function deleteIncome(id: string) {
   const { error } = await supabase.rpc('delete_income', { p_id: id });
+
+  check(error);
+}
+
+export type Investment = {
+  id: string;
+  name: string;
+  date: string;
+  /** Positive when money was put in, negative when it was taken out. */
+  amount: number;
+};
+
+/** Every investment, newest first. */
+export async function listInvestments(): Promise<Investment[]> {
+  const investments: Investment[] = [];
+
+  for (;;) {
+    const { data, error } = await supabase
+      .from('transactions')
+      .select('id, merchant, purchase_date, amount_minor')
+      .eq('kind', 'investment')
+      .order('purchase_date', { ascending: false })
+      .order('id')
+      .range(investments.length, investments.length + PAGE - 1);
+
+    if (error) throw error;
+
+    investments.push(
+      ...data.map((entry) => ({
+        id: entry.id,
+        name: entry.merchant,
+        date: entry.purchase_date,
+        amount: 0 - entry.amount_minor,
+      })),
+    );
+
+    if (data.length < PAGE) return investments;
+  }
+}
+
+export async function saveInvestment(investment: Investment) {
+  const { error } = await supabase.rpc('save_investment', {
+    p_id: investment.id,
+    p_name: investment.name,
+    p_date: investment.date,
+    p_amount_minor: 0 - investment.amount,
+  });
+
+  check(error);
+}
+
+export async function deleteInvestment(id: string) {
+  const { error } = await supabase.rpc('delete_investment', { p_id: id });
 
   check(error);
 }

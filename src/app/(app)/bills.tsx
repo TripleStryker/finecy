@@ -6,8 +6,9 @@ import HeadlineText from '@/components/HeadlineText';
 import SpendingLine from '@/components/SpendingLine';
 import { useTheme } from '@/constants/theme';
 import { formatDate, toCalendarDate } from '@/helpers/dates';
-import { describeEvery, nextDue, type Bill } from '@/lib/bills';
+import { describeEvery, nextDue, shownBills, type Bill } from '@/lib/bills';
 import { loadBills } from '@/lib/billStore';
+import { useOptions } from '@/providers/OptionsProvider';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { ScrollView } from 'react-native';
@@ -17,6 +18,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 export default function BillsPage() {
   const insets = useSafeAreaInsets();
   const theme = useTheme();
+  const { investing } = useOptions();
   const hint = { color: theme.muted, fontSize: 16, lineHeight: 24 };
   const today = toCalendarDate(new Date());
 
@@ -66,14 +68,14 @@ export default function BillsPage() {
           again.
         </BodyText>
       )}
-      {!failed && bills?.length === 0 && (
+      {!failed && bills && shownBills(bills, investing).length === 0 && (
         <BodyText style={hint}>
           Add what comes back, such as rent every month or sport every Monday.
           On the day, one tap adds it to your spending.
         </BodyText>
       )}
 
-      {bills?.map((bill) => (
+      {shownBills(bills ?? [], investing).map((bill) => (
         <SpendingLine
           key={bill.id}
           icon={<CategoryBadge id={bill.category_id} />}

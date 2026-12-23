@@ -64,8 +64,11 @@ test('a decision settles one due date and leaves the others', () => {
   const rent = bill({
     starts_on: '2026-10-05',
     bill_marks: [
-      { due_on: '2026-11-05', receipt_id: 'r' },
-      { due_on: '2027-01-05', receipt_id: null },
+      {
+        due_on: '2026-11-05',
+        payment: { entryId: 't', date: '2026-11-05', amount: 50000 },
+      },
+      { due_on: '2027-01-05', payment: null },
     ],
   });
 
@@ -94,19 +97,18 @@ test('a payment made early keeps its own day and its due date', () => {
     bill_marks: [
       {
         due_on: '2026-12-30',
-        receipt_id: 'r',
-        payment: { date: '2026-12-23', amount: 500 },
+        payment: { entryId: 't', date: '2026-12-23', amount: 500 },
       },
-      { due_on: '2027-01-06', receipt_id: null, payment: null },
+      { due_on: '2027-01-06', payment: null },
     ],
   });
   const paid = paymentsOf([sport]);
 
   assert.equal(paid.size, 1, 'a skipped date is not a payment');
-  assert.deepEqual(paid.get('r'), {
+  assert.deepEqual(paid.get('t'), {
     bill: sport,
     date: '2026-12-30',
-    receiptId: 'r',
+    entryId: 't',
     paidOn: '2026-12-23',
     amount: 500,
   });

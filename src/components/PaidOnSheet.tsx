@@ -5,7 +5,7 @@ import Sheet from '@/components/receipts/Sheet';
 import Fonts from '@/constants/Fonts';
 import { themed } from '@/constants/theme';
 import { formatDayShort } from '@/helpers/dates';
-import type { Due } from '@/lib/bills';
+import { isInvestment, type Due } from '@/lib/bills';
 import { formatMoney } from '@/lib/money';
 import { useState } from 'react';
 
@@ -24,18 +24,24 @@ export default function PaidOnSheet({
   onClose,
 }: PaidOnSheetProps) {
   const styles = useStyles();
+  const isPlan = isInvestment(bill);
   const [paidOn, setPaidOn] = useState(today);
 
   return (
     <Sheet onClose={onClose}>
-      <BodyText style={styles.title}>When did you pay {bill.name}?</BodyText>
+      <BodyText style={styles.title}>
+        {isPlan
+          ? `When did you invest in ${bill.name}?`
+          : `When did you pay ${bill.name}?`}
+      </BodyText>
       <BodyText style={styles.message}>
-        {formatMoney(bill.amount_minor, 'EUR')} counts as spent on that day.{' '}
+        {formatMoney(bill.amount_minor, 'EUR')} counts as{' '}
+        {isPlan ? 'invested' : 'spent'} on that day.{' '}
         {formatDayShort(date, today)} gets a tick.
       </BodyText>
       <DayPicker date={paidOn} onChoose={setPaidOn} />
       <Button
-        text={`Paid on ${formatDayShort(paidOn, today)}`}
+        text={`${isPlan ? 'Invested' : 'Paid'} on ${formatDayShort(paidOn, today)}`}
         style={{ marginTop: 14 }}
         onPress={() => onChoose(paidOn)}
       />

@@ -3,22 +3,25 @@ import BodyText from '@/components/BodyText';
 import BudgetLink, { BudgetSheet } from '@/components/BudgetLink';
 import Button from '@/components/Button';
 import CategoryBadge from '@/components/CategoryBadge';
+import LinkCard from '@/components/LinkCard';
 import MonthSwitcher from '@/components/MonthSwitcher';
 import CategoryPicker from '@/components/receipts/CategoryPicker';
 import ReceiptLine from '@/components/ReceiptLine';
 import SpendingLine from '@/components/SpendingLine';
+import WeeklyCard from '@/components/WeeklyCard';
 import Wordmark from '@/components/Wordmark';
 import Fonts from '@/constants/Fonts';
 import { themed, useTheme } from '@/constants/theme';
 import { formatDate, formatMonth, toCalendarDate } from '@/helpers/dates';
 import { hasSeenWelcome } from '@/helpers/welcome';
-import { waitingNow, type Bill } from '@/lib/bills';
+import { shownBills, waitingNow, type Bill } from '@/lib/bills';
 import { loadBills } from '@/lib/billStore';
 import { spentOn, type Budgets } from '@/lib/budgets';
 import { loadBudgets, loadEntries } from '@/lib/ledger';
 import { formatMoney } from '@/lib/money';
 import {
   incomeIn,
+  investedIn,
   monthOf,
   shiftMonth,
   summarizeMonth,
@@ -26,8 +29,10 @@ import {
 import { priceChangesIn, type PriceHistory } from '@/lib/prices';
 import { loadPrices } from '@/lib/priceStore';
 import { savingHint } from '@/lib/savingHint';
+import { weeklyAmount } from '@/lib/weekly';
 import { useAuth } from '@/providers/AuthProvider';
 import { useCategories } from '@/providers/CategoriesProvider';
+import { useOptions } from '@/providers/OptionsProvider';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { Redirect, router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
@@ -36,6 +41,20 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 type HomeEntry = Awaited<ReturnType<typeof loadEntries>>[number];
 
+function describeLeft(income: number, spent: number, invested: number) {
+  const left = income - spent - invested;
+  const amount = formatMoney(Math.abs(left), 'EUR');
+
+  if (invested > 0)
+    return left >= 0
+      ? `${amount} of your income is left after spending and investing.`
+      : `You spent and invested ${amount} more than your income.`;
+
+  return left >= 0
+    ? `${amount} of your income is left after spending.`
+    : `You spent ${amount} more than your income.`;
+}
+
 export default function HomePage() {
   const insets = useSafeAreaInsets();
   const theme = useTheme();
@@ -43,6 +62,7 @@ export default function HomePage() {
   const { session } = useAuth();
   const userId = session?.user.id ?? '';
   const { categories } = useCategories();
+  const { investing, weekly_amount: isWeekly } = useOptions();
 
   const [month, setMonth] = useState(() => monthOf(toCalendarDate(new Date())));
   const [entries, setEntries] = useState<HomeEntry[] | null>(null);
@@ -51,6 +71,7 @@ export default function HomePage() {
   const [prices, setPrices] = useState<PriceHistory>(new Map());
   const [version, setVersion] = useState(0); // goes up when a budget changes
   const [choosing, setChoosing] = useState(false);
+  const [settingBudget, setSettingBudget] = useState(false);
   const [budgetFor, setBudgetFor] = useState<string | null>(null);
   const [failed, setFailed] = useState(false);
 
@@ -105,14 +126,21 @@ export default function HomePage() {
 
   const priceChanges = priceChangesIn(prices, month).length;
   const income = entries && incomeIn(entries, month);
-  const isThisMonth = month === monthOf(toCalendarDate(new Date()));
+  const invested = investedIn(investing ? (entries ?? []) : [], month);
+  const today = toCalendarDate(new Date());
+  const isThisMonth = month === monthOf(today);
+  const budget = budgets.get(null);
+  const week =
+    isWeekly && isThisMonth && entries && budget !== undefined
+      ? weeklyAmount(entries, bills, budget, today)
+      : null;
   const categoryBudgets = [...budgets].flatMap(([id, budget]) =>
     id && entries && !categories.get(id)?.archived
       ? [{ id, budget, spent: spentOn(entries, month, id, categories) }]
       : [],
   );
   const waiting = isThisMonth
-    ? waitingNow(bills, toCalendarDate(new Date())).length
+    ? waitingNow(shownBills(bills, investing), today).length
     : 0;
   const reload = () => setVersion(version + 1);
 
@@ -151,6 +179,23 @@ export default function HomePage() {
         )}
       </AmountCard>
 
+      {week && <WeeklyCard week={week} />}
+      {isWeekly && isThisMonth && entries && budget === undefined && (
+        <LinkCard
+          title="Safe to spend this week"
+          text="Set a monthly budget first. The amount for each week comes from it."
+          onPress={() => setSettingBudget(true)}
+        />
+      )}
+      {settingBudget && (
+        <BudgetSheet
+          month={month}
+          categoryId={null}
+          onSaved={reload}
+          onClose={() => setSettingBudget(false)}
+        />
+      )}
+
       <Button
         text="Scan a receipt"
         icon="scan"
@@ -167,22 +212,11 @@ export default function HomePage() {
       />
 
       {waiting > 0 && (
-        <Pressable
-          style={({ pressed }) => [styles.saving, pressed && { opacity: 0.8 }]}
-          accessibilityRole="button"
+        <LinkCard
+          title="Waiting for you"
+          text={`${waiting === 1 ? '1 expected payment is due.' : `${waiting} expected payments are due.`} Open the calendar to decide.`}
           onPress={() => router.push('/calendar')}
-        >
-          <View style={{ flex: 1, gap: 3 }}>
-            <BodyText style={styles.savingTitle}>Waiting for you</BodyText>
-            <BodyText style={styles.savingText}>
-              {waiting === 1
-                ? '1 expected expense is due.'
-                : `${waiting} expected expenses are due.`}{' '}
-              Open the calendar to decide.
-            </BodyText>
-          </View>
-          <Ionicons name="chevron-forward" size={18} color={theme.muted} />
-        </Pressable>
+        />
       )}
 
       {failed && (
@@ -254,42 +288,21 @@ export default function HomePage() {
       )}
 
       {hint && (
-        <Pressable
-          style={({ pressed }) => [styles.saving, pressed && { opacity: 0.8 }]}
-          accessibilityRole="button"
+        <LinkCard
+          title="Where you could save"
+          text={`${categories.name(hint.categoryId)}: ${formatMoney(hint.spent, 'EUR')} in ${formatMonth(month)}. See what you bought.`}
           onPress={() => openCategory(hint.categoryId)}
-        >
-          <View style={{ flex: 1, gap: 3 }}>
-            <BodyText style={styles.savingTitle}>Where you could save</BodyText>
-            <BodyText style={styles.savingText}>
-              {categories.name(hint.categoryId)}:{' '}
-              {formatMoney(hint.spent, 'EUR')} in {formatMonth(month)}. See what
-              you bought.
-            </BodyText>
-          </View>
-          <Ionicons name="chevron-forward" size={18} color={theme.muted} />
-        </Pressable>
+        />
       )}
 
       {priceChanges > 0 && (
-        <Pressable
-          style={({ pressed }) => [styles.saving, pressed && { opacity: 0.8 }]}
-          accessibilityRole="button"
+        <LinkCard
+          title="Price changes"
+          text={`${priceChanges === 1 ? '1 product costs' : `${priceChanges} products cost`} more or less than last time in the same shop.`}
           onPress={() =>
             router.push({ pathname: '/prices', params: { month } })
           }
-        >
-          <View style={{ flex: 1, gap: 3 }}>
-            <BodyText style={styles.savingTitle}>Price changes</BodyText>
-            <BodyText style={styles.savingText}>
-              {priceChanges === 1
-                ? '1 product costs'
-                : `${priceChanges} products cost`}{' '}
-              more or less than last time in the same shop.
-            </BodyText>
-          </View>
-          <Ionicons name="chevron-forward" size={18} color={theme.muted} />
-        </Pressable>
+        />
       )}
 
       {!!summary?.categories.length && (
@@ -331,10 +344,25 @@ export default function HomePage() {
             />
           ))}
           <BodyText style={styles.hint}>
-            {income.total >= summary.spent
-              ? `${formatMoney(income.total - summary.spent, 'EUR')} of your income is left after spending.`
-              : `You spent ${formatMoney(summary.spent - income.total, 'EUR')} more than your income.`}
+            {describeLeft(income.total, summary.spent, invested.total)}
           </BodyText>
+        </>
+      )}
+
+      {invested.count > 0 && (
+        <>
+          <BodyText style={styles.section}>Investing</BodyText>
+          <SpendingLine
+            icon={<CategoryBadge id={null} />}
+            label={
+              invested.total < 0
+                ? 'Taken out of investments'
+                : 'Put into investments'
+            }
+            details="Not counted as spending"
+            spent={Math.abs(invested.total)}
+            onPress={() => router.push('/investing')}
+          />
         </>
       )}
 
@@ -375,19 +403,6 @@ const useStyles = themed((theme) => ({
     fontSize: 16,
     fontFamily: Fonts.Inter600,
   },
-  saving: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-    marginTop: 14,
-    padding: 16,
-    borderRadius: 16,
-    borderWidth: 1,
-    borderColor: theme.line,
-    backgroundColor: theme.surface,
-  },
-  savingTitle: { fontSize: 15, fontFamily: Fonts.Inter600 },
-  savingText: { fontSize: 15, lineHeight: 21, color: theme.muted },
   section: {
     fontSize: 19,
     fontFamily: Fonts.Inter600,
