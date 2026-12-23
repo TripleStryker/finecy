@@ -1,16 +1,17 @@
+import BackButton from '@/components/BackButton';
 import BodyText from '@/components/BodyText';
 import CategoryBadge from '@/components/CategoryBadge';
 import HeadlineText from '@/components/HeadlineText';
 import NameSheet from '@/components/NameSheet';
 import Fonts from '@/constants/Fonts';
+import { themed, useTheme } from '@/constants/theme';
 import type { Category } from '@/lib/categoryIndex';
 import type { Remembered } from '@/lib/categoryMemory';
 import { loadMemory, remember, saveCategory } from '@/lib/receipts';
 import { useCategories } from '@/providers/CategoriesProvider';
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { Alert, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Alert, Pressable, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Toast } from 'toastify-react-native';
 
@@ -26,6 +27,8 @@ const showProblem = (error: unknown) =>
 /** The person's categories, and what the app remembers from their corrections. */
 export default function CategoriesPage() {
   const insets = useSafeAreaInsets();
+  const theme = useTheme();
+  const styles = useStyles();
   const { categories, reload } = useCategories();
 
   const [editing, setEditing] = useState<Editing | null>(null);
@@ -86,14 +89,14 @@ export default function CategoriesPage() {
             accessibilityLabel={`Rename ${category.name}`}
             onPress={() => setEditing({ category, parentId: null })}
           >
-            <Ionicons name="pencil" size={20} color="#475467" />
+            <Ionicons name="pencil" size={20} color={theme.muted} />
           </Pressable>
           <Pressable
             style={styles.action}
             accessibilityLabel={`Remove ${category.name}`}
             onPress={() => remove(category)}
           >
-            <Ionicons name="trash-outline" size={20} color="#475467" />
+            <Ionicons name="trash-outline" size={20} color={theme.muted} />
           </Pressable>
         </>
       )}
@@ -103,7 +106,7 @@ export default function CategoriesPage() {
           accessibilityLabel={`New group in ${category.name}`}
           onPress={() => setEditing({ parentId: category.id })}
         >
-          <Ionicons name="add" size={24} color="#005CD4" />
+          <Ionicons name="add" size={24} color={theme.active} />
         </Pressable>
       )}
     </View>
@@ -111,22 +114,14 @@ export default function CategoriesPage() {
 
   return (
     <ScrollView
-      style={{ backgroundColor: 'white' }}
+      style={{ backgroundColor: theme.background }}
       contentContainerStyle={{
-        padding: 20,
+        padding: 22,
         paddingTop: insets.top + 12,
         paddingBottom: insets.bottom + 32,
       }}
     >
-      <Pressable
-        style={styles.back}
-        accessibilityLabel="Back"
-        onPress={() =>
-          router.canGoBack() ? router.back() : router.replace('/profile')
-        }
-      >
-        <Ionicons name="chevron-back" size={24} color="#1B2128" />
-      </Pressable>
+      <BackButton fallback="/profile" />
 
       <HeadlineText>Categories</HeadlineText>
 
@@ -134,8 +129,8 @@ export default function CategoriesPage() {
         style={styles.row}
         onPress={() => setEditing({ parentId: null })}
       >
-        <Ionicons name="add" size={24} color="#005CD4" />
-        <BodyText style={[styles.name, { color: '#005CD4' }]}>
+        <Ionicons name="add" size={24} color={theme.active} />
+        <BodyText style={[styles.name, { color: theme.active }]}>
           New category
         </BodyText>
       </Pressable>
@@ -171,7 +166,7 @@ export default function CategoriesPage() {
             accessibilityLabel={`Forget ${entry.label}`}
             onPress={() => forget(entry)}
           >
-            <Ionicons name="close" size={22} color="#475467" />
+            <Ionicons name="close" size={22} color={theme.muted} />
           </Pressable>
         </View>
       ))}
@@ -203,13 +198,7 @@ export default function CategoriesPage() {
   );
 }
 
-const styles = StyleSheet.create({
-  back: {
-    padding: 8,
-    marginLeft: -10,
-    marginBottom: 8,
-    alignSelf: 'flex-start',
-  },
+const useStyles = themed((theme) => ({
   row: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -218,6 +207,6 @@ const styles = StyleSheet.create({
   },
   name: { fontSize: 17, flex: 1 },
   action: { padding: 8 },
-  section: { fontSize: 18, fontFamily: Fonts.Inter700, marginTop: 28 },
-  hint: { color: '#666F76', fontSize: 14, marginTop: 2 },
-});
+  section: { fontSize: 19, fontFamily: Fonts.Inter600, marginTop: 28 },
+  hint: { color: theme.muted, fontSize: 14, marginTop: 2 },
+}));

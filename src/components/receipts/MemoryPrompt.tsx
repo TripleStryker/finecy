@@ -1,6 +1,7 @@
 import BodyText from '@/components/BodyText';
 import Fonts from '@/constants/Fonts';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { themed } from '@/constants/theme';
+import { Pressable, View } from 'react-native';
 
 type MemoryPromptProps = {
   text: string;
@@ -13,13 +14,17 @@ export default function MemoryPrompt({
   onAlways,
   onDecline,
 }: MemoryPromptProps) {
+  const styles = useStyles();
+
   return (
-    <View style={{ gap: 6 }}>
-      <BodyText style={{ color: '#D0D5DD', fontSize: 14 }}>{text}</BodyText>
+    <View style={styles.prompt}>
+      <BodyText style={{ fontSize: 15, lineHeight: 21 }}>{text}</BodyText>
 
       <View style={{ flexDirection: 'row', gap: 10 }}>
-        <Pressable style={styles.button} onPress={onAlways}>
-          <BodyText style={styles.label}>Yes, always</BodyText>
+        <Pressable style={[styles.button, styles.yes]} onPress={onAlways}>
+          <BodyText style={[styles.label, styles.yesLabel]}>
+            Yes, always
+          </BodyText>
         </Pressable>
         <Pressable style={styles.button} onPress={onDecline}>
           <BodyText style={styles.label}>No</BodyText>
@@ -29,12 +34,21 @@ export default function MemoryPrompt({
   );
 }
 
-const styles = StyleSheet.create({
-  button: {
-    paddingVertical: 8,
-    paddingHorizontal: 16,
-    borderRadius: 100,
-    backgroundColor: '#343B42',
+const useStyles = themed((theme) => ({
+  prompt: {
+    gap: 12,
+    padding: 14,
+    borderRadius: 14,
+    backgroundColor: theme.raised,
   },
-  label: { color: 'white', fontSize: 14, fontFamily: Fonts.Inter700 },
-});
+  button: {
+    paddingVertical: 11,
+    paddingHorizontal: 18,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: theme.field,
+  },
+  label: { fontSize: 15, fontFamily: Fonts.Inter600 },
+  yes: { backgroundColor: theme.accent, borderColor: theme.accent },
+  yesLabel: { color: theme.onAccent },
+}));

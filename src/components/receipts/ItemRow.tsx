@@ -1,12 +1,13 @@
 import BodyText from '@/components/BodyText';
 import CategoryBadge from '@/components/CategoryBadge';
 import Fonts from '@/constants/Fonts';
+import { themed, useTheme } from '@/constants/theme';
 import type { DraftItem } from '@/lib/receiptDraft';
 import MemoryPrompt from '@/components/receipts/MemoryPrompt';
 import { useCategories } from '@/providers/CategoriesProvider';
 import { declineItem } from '@/lib/categoryMemory';
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { Pressable, StyleSheet, TextInput, View } from 'react-native';
+import { Pressable, TextInput, View } from 'react-native';
 
 type ItemRowProps = {
   item: DraftItem;
@@ -19,6 +20,8 @@ export default function ItemRow({
   onChange,
   onChooseCategory,
 }: ItemRowProps) {
+  const theme = useTheme();
+  const styles = useStyles();
   const { categories } = useCategories();
   const category = item.categoryId
     ? categories.name(item.categoryId)
@@ -44,14 +47,22 @@ export default function ItemRow({
 
         <View style={{ flex: 1 }}>
           <TextInput
-            style={[styles.input, item.omitted && styles.omitted]}
+            style={[
+              styles.input,
+              styles.itemName,
+              item.omitted && styles.omitted,
+            ]}
             value={item.title}
             editable={!item.omitted}
+            multiline
+            submitBehavior="blurAndSubmit"
             maxLength={200}
             placeholder="Item name"
-            placeholderTextColor="#9BA2AA"
+            placeholderTextColor={theme.muted}
             accessibilityLabel="Item name"
-            onChangeText={(title) => onChange({ title })}
+            onChangeText={(title) =>
+              onChange({ title: title.replace(/\n/g, ' ') })
+            }
           />
 
           <Pressable
@@ -63,7 +74,7 @@ export default function ItemRow({
             <BodyText
               style={[
                 styles.details,
-                !item.categoryId && !item.omitted && { color: '#5AA4FE' },
+                !item.categoryId && !item.omitted && styles.missing,
               ]}
             >
               {[category, quantity, discount].filter(Boolean).join(' · ')}
@@ -76,7 +87,7 @@ export default function ItemRow({
           value={item.amount}
           editable={!item.omitted}
           placeholder="0.00"
-          placeholderTextColor="#9BA2AA"
+          placeholderTextColor={theme.muted}
           keyboardType="numeric"
           accessibilityLabel="Item amount"
           onChangeText={(amount) => onChange({ amount })}
@@ -90,7 +101,7 @@ export default function ItemRow({
           <Ionicons
             name={item.omitted ? 'arrow-undo' : 'close'}
             size={22}
-            color="#D0D5DD"
+            color={theme.muted}
           />
         </Pressable>
       </View>
@@ -118,22 +129,26 @@ export default function ItemRow({
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themed((theme) => ({
   card: {
     gap: 10,
-    padding: 10,
-    borderRadius: 12,
-    backgroundColor: '#262D34',
+    padding: 12,
+    borderRadius: 18,
+    borderWidth: 1,
+    borderColor: theme.line,
+    backgroundColor: theme.surface,
   },
   row: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   input: {
-    height: 40,
+    minHeight: 40,
     padding: 0,
-    color: 'white',
+    color: theme.text,
     fontFamily: Fonts.Inter400,
     fontSize: 16,
   },
-  amount: { width: 72, textAlign: 'right' },
-  omitted: { color: '#9BA2AA', textDecorationLine: 'line-through' },
-  details: { color: '#9BA2AA', fontSize: 13 },
-});
+  itemName: { paddingVertical: 8, textAlignVertical: 'center' },
+  amount: { width: 72, textAlign: 'right', fontFamily: Fonts.Inter600 },
+  missing: { color: theme.active, fontFamily: Fonts.Inter600 },
+  omitted: { color: theme.muted, textDecorationLine: 'line-through' },
+  details: { color: theme.muted, fontSize: 14 },
+}));

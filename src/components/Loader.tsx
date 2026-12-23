@@ -2,6 +2,7 @@ import { View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Progress from 'react-native-progress';
 import BodyText from '@/components/BodyText';
+import { useTheme } from '@/constants/theme';
 import { SCREEN_HEIGHT, SCREEN_WIDTH } from '@/constants/Screen';
 
 const SPINNER_SIZE = 90 as const;
@@ -12,6 +13,7 @@ type LoaderProps = {
 
 export default function Loader({ text }: LoaderProps) {
   const insets = useSafeAreaInsets();
+  const theme = useTheme();
 
   return (
     <View
@@ -31,7 +33,7 @@ export default function Loader({ text }: LoaderProps) {
           position: 'absolute',
           height: '100%',
           width: '100%',
-          backgroundColor: '#1B2128',
+          backgroundColor: theme.background,
         }}
       />
 
@@ -44,9 +46,9 @@ export default function Loader({ text }: LoaderProps) {
         }}
       >
         <Progress.CircleSnail
-          color="#5AA4FE"
+          color={theme.accent}
           size={SPINNER_SIZE}
-          thickness={SPINNER_SIZE / 10}
+          thickness={SPINNER_SIZE / 18}
           duration={1500}
           spinDuration={2000}
           direction="clockwise"
@@ -57,7 +59,6 @@ export default function Loader({ text }: LoaderProps) {
             style={{
               marginTop: 30,
               fontSize: 18,
-              color: 'white',
             }}
           >
             {text}

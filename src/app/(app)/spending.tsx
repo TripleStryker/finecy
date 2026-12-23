@@ -1,9 +1,12 @@
+import AmountCard from '@/components/AmountCard';
+import BackButton from '@/components/BackButton';
 import BodyText from '@/components/BodyText';
+import CategoryBadge from '@/components/CategoryBadge';
 import HeadlineText from '@/components/HeadlineText';
 import SpendingLine from '@/components/SpendingLine';
 import Fonts from '@/constants/Fonts';
+import { themed, useTheme } from '@/constants/theme';
 import { formatDate, formatMonth } from '@/helpers/dates';
-import { formatMoney } from '@/lib/money';
 import { shiftMonth } from '@/lib/monthSummary';
 import { loadPurchases } from '@/lib/receipts';
 import {
@@ -13,22 +16,27 @@ import {
   type SpendingRow,
 } from '@/lib/spending';
 import { useCategories } from '@/providers/CategoriesProvider';
-import Ionicons from '@expo/vector-icons/Ionicons';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useState, type PropsWithChildren } from 'react';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-const Section = ({ title, children }: PropsWithChildren<{ title: string }>) => (
-  <View style={{ marginTop: 24 }}>
-    <BodyText style={styles.section}>{title}</BodyText>
-    {children}
-  </View>
-);
+function Section({ title, children }: PropsWithChildren<{ title: string }>) {
+  const styles = useStyles();
+
+  return (
+    <View style={{ marginTop: 28 }}>
+      <BodyText style={styles.section}>{title}</BodyText>
+      {children}
+    </View>
+  );
+}
 
 /** One category in one month, and optionally one place: from groups down to products. */
 export default function SpendingPage() {
   const insets = useSafeAreaInsets();
+  const theme = useTheme();
+  const styles = useStyles();
   const { categories } = useCategories();
   const { month, category, place } = useLocalSearchParams<{
     month: string;
@@ -78,29 +86,24 @@ export default function SpendingPage() {
       params: { month, category, ...(place && { place }), ...params },
     });
 
-  const share = (row: SpendingRow) =>
-    detail && detail.spent > 0 && row.spent > 0
-      ? `${Math.round((row.spent / detail.spent) * 100)}%`
-      : undefined;
+  const shareOf = (row: SpendingRow) => {
+    if (!detail || detail.spent <= 0 || row.spent <= 0) return {};
+
+    const share = row.spent / detail.spent;
+
+    return { share, details: `${Math.round(share * 100)}%` };
+  };
 
   return (
     <ScrollView
-      style={{ backgroundColor: 'white' }}
+      style={{ backgroundColor: theme.background }}
       contentContainerStyle={{
-        padding: 20,
+        padding: 22,
         paddingTop: insets.top + 12,
         paddingBottom: insets.bottom + 32,
       }}
     >
-      <Pressable
-        style={styles.back}
-        accessibilityLabel="Back"
-        onPress={() =>
-          router.canGoBack() ? router.back() : router.replace('/')
-        }
-      >
-        <Ionicons name="chevron-back" size={24} color="#1B2128" />
-      </Pressable>
+      <BackButton fallback="/" />
 
       <HeadlineText>{(place && detail?.places[0]?.label) || name}</HeadlineText>
       <BodyText style={styles.hint}>
@@ -116,13 +119,14 @@ export default function SpendingPage() {
 
       {detail && before && (
         <>
-          <BodyText style={styles.total}>
-            {formatMoney(detail.spent, 'EUR')}
-          </BodyText>
-          <BodyText style={styles.hint}>
-            {formatMonth(shiftMonth(month, -1))}:{' '}
-            {formatMoney(before.spent, 'EUR')}
-          </BodyText>
+          <View style={{ marginTop: 18 }}>
+            <AmountCard
+              label="Spent this month"
+              month={month}
+              spent={detail.spent}
+              before={before.spent}
+            />
+          </View>
 
           {hasGroups && (
             <Section title="What you bought">
@@ -130,7 +134,8 @@ export default function SpendingPage() {
                 <SpendingLine
                   key={row.id}
                   {...row}
-                  details={share(row)}
+                  {...shareOf(row)}
+                  icon={<CategoryBadge id={row.id.split('/')[0]} />}
                   onPress={() => open({ category: row.id })}
                 />
               ))}
@@ -143,7 +148,7 @@ export default function SpendingPage() {
                 <SpendingLine
                   key={row.id}
                   {...row}
-                  details={share(row)}
+                  {...shareOf(row)}
                   onPress={() => open({ place: row.id })}
                 />
               ))}
@@ -188,14 +193,7 @@ export default function SpendingPage() {
   );
 }
 
-const styles = StyleSheet.create({
-  back: {
-    padding: 8,
-    marginLeft: -10,
-    marginBottom: 8,
-    alignSelf: 'flex-start',
-  },
-  total: { fontSize: 36, fontFamily: Fonts.Inter700, marginTop: 16 },
-  hint: { color: '#666F76', fontSize: 15 },
-  section: { fontSize: 16, fontFamily: Fonts.Inter700, marginBottom: 4 },
-});
+const useStyles = themed((theme) => ({
+  hint: { color: theme.muted, fontSize: 16, marginTop: 2 },
+  section: { fontSize: 19, fontFamily: Fonts.Inter600, marginBottom: 4 },
+}));

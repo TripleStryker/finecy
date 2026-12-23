@@ -1,12 +1,12 @@
+import { useTheme } from '@/constants/theme';
 import { useAuth } from '@/providers/AuthProvider';
 import CategoriesProvider from '@/providers/CategoriesProvider';
-import { Redirect, Stack, usePathname } from 'expo-router';
+import { Redirect, Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 
 export default function AppLayout() {
   const { session } = useAuth();
-  const pathname = usePathname();
-  const isDarkScreen = /scanInvoice|receipts/.test(pathname);
+  const { background } = useTheme();
 
   if (!session) {
     return <Redirect href="/auth/sign-in" />;
@@ -15,9 +15,14 @@ export default function AppLayout() {
   return (
     // A different person signing in starts with their own list.
     <CategoriesProvider key={session.user.id}>
-      <StatusBar style={isDarkScreen ? 'light' : 'dark'} />
+      <StatusBar style="auto" />
 
-      <Stack screenOptions={{ headerShown: false }}>
+      <Stack
+        screenOptions={{
+          headerShown: false,
+          contentStyle: { backgroundColor: background },
+        }}
+      >
         <Stack.Screen name="(tabs)" />
       </Stack>
     </CategoriesProvider>

@@ -1,6 +1,8 @@
 import BodyText from '@/components/BodyText';
 import Button from '@/components/Button';
 import Loader from '@/components/Loader';
+import Fonts from '@/constants/Fonts';
+import { themed, themes, useTheme } from '@/constants/theme';
 import { applyMemory } from '@/lib/categoryMemory';
 import { draftFromScan, emptyDraft } from '@/lib/receiptDraft';
 import {
@@ -19,17 +21,23 @@ import { Image } from 'expo-image';
 import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
 import * as ImagePicker from 'expo-image-picker';
 import { router, useFocusEffect } from 'expo-router';
+import { StatusBar } from 'expo-status-bar';
 import { useCallback, useRef, useState } from 'react';
-import { Alert, Pressable, StyleSheet, View } from 'react-native';
+import { Alert, Pressable, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Toast } from 'toastify-react-native';
 
 const MAX_WIDTH = 1600;
 
+// Controls over the camera picture look the same in light and dark mode.
+const CAMERA = themes.dark;
+
 type Photo = { scanId: string; uri: string; base64: string };
 
 export default function ScanReceiptPage() {
   const insets = useSafeAreaInsets();
+  const theme = useTheme();
+  const styles = useStyles();
   const { session } = useAuth();
   const { categories } = useCategories();
   const userId = session?.user.id ?? '';
@@ -206,8 +214,7 @@ export default function ScanReceiptPage() {
 
           <Button
             text="Use another photo"
-            color="#1B2128"
-            borderColor="#5AA4FE"
+            kind="outline"
             onPress={() => setPhoto(null)}
           />
         </View>
@@ -222,20 +229,23 @@ export default function ScanReceiptPage() {
       {permission?.granted ? (
         <>
           {focused && (
-            <CameraView
-              style={{ flex: 1 }}
-              ref={cameraRef}
-              autofocus="on"
-              enableTorch={torchEnabled}
-              responsiveOrientationWhenOrientationLocked
-            />
+            <>
+              <StatusBar style="light" />
+              <CameraView
+                style={{ flex: 1 }}
+                ref={cameraRef}
+                autofocus="on"
+                enableTorch={torchEnabled}
+                responsiveOrientationWhenOrientationLocked
+              />
+            </>
           )}
 
           <Pressable
             style={[
               styles.torch,
               { top: insets.top + 16 },
-              torchEnabled && { backgroundColor: 'white' },
+              torchEnabled && { backgroundColor: CAMERA.text },
             ]}
             accessibilityLabel="Flashlight"
             onPress={() => setTorchEnabled((enabled) => !enabled)}
@@ -243,7 +253,7 @@ export default function ScanReceiptPage() {
             <Ionicons
               name="flashlight"
               size={22}
-              color={torchEnabled ? '#0D6EFD' : 'white'}
+              color={torchEnabled ? CAMERA.background : CAMERA.text}
             />
           </Pressable>
 
@@ -256,7 +266,7 @@ export default function ScanReceiptPage() {
               onPress={takePhoto}
               disabled={!!busy}
             >
-              <FA6 name="camera" size={24} color="white" />
+              <FA6 name="camera" size={26} color={theme.onAccent} />
             </Pressable>
 
             {otherWays}
@@ -283,10 +293,15 @@ export default function ScanReceiptPage() {
   );
 }
 
-const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: '#1B2128' },
+const useStyles = themed((theme) => ({
+  screen: { flex: 1, backgroundColor: theme.background },
   permission: { flex: 1, justifyContent: 'center', padding: 20, gap: 16 },
-  advice: { color: '#D0D5DD', fontSize: 15, textAlign: 'center' },
+  advice: {
+    color: theme.muted,
+    fontSize: 16,
+    lineHeight: 23,
+    textAlign: 'center',
+  },
   torch: {
     position: 'absolute',
     right: 20,
@@ -295,7 +310,7 @@ const styles = StyleSheet.create({
     borderRadius: 24,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: '#1B2128AA',
+    backgroundColor: `${CAMERA.background}AA`,
   },
   controls: {
     position: 'absolute',
@@ -309,17 +324,17 @@ const styles = StyleSheet.create({
   capture: {
     width: 76,
     height: 76,
-    borderRadius: 24,
+    borderRadius: 38,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: '#0D6EFD',
+    backgroundColor: theme.accent,
   },
   links: { flexDirection: 'row', justifyContent: 'center', gap: 12 },
   link: {
-    paddingVertical: 12,
+    paddingVertical: 13,
     paddingHorizontal: 18,
-    borderRadius: 100,
-    backgroundColor: '#343B42',
+    borderRadius: 14,
+    backgroundColor: CAMERA.surface,
   },
-  linkText: { color: 'white', fontSize: 15 },
-});
+  linkText: { color: CAMERA.text, fontSize: 15, fontFamily: Fonts.Inter600 },
+}));
