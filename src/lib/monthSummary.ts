@@ -1,0 +1,61 @@
+export type LedgerEntry = {
+  kind: string;
+  currency: string;
+  purchase_date: string;
+  transaction_allocations: { category_id: string; amount_minor: number }[];
+};
+
+export type CategoryTotal = {
+  categoryId: string;
+  spent: number;
+  refunds: { amount: number; date: string }[];
+};
+
+export const monthOf = (date: string) => date.slice(0, 7);
+
+export function shiftMonth(month: string, by: number) {
+  const [year, number] = month.split('-').map(Number);
+  const index = year * 12 + (number - 1) + by;
+
+  return `${Math.floor(index / 12)}-${String((index % 12) + 1).padStart(2, '0')}`;
+}
+
+/** Spending counts in the month printed on the receipt. Other currencies are left out, not relabelled. */
+export function summarizeMonth(entries: LedgerEntry[], month: string) {
+  const inMonth = entries.filter(
+    (entry) =>
+      entry.kind !== 'income' && monthOf(entry.purchase_date) === month,
+  );
+  const euro = inMonth.filter((entry) => entry.currency === 'EUR');
+  const totals = new Map<string, CategoryTotal>();
+
+  for (const entry of euro) {
+    for (const part of entry.transaction_allocations) {
+      const current = totals.get(part.category_id) ?? {
+        categoryId: part.category_id,
+        spent: 0,
+        refunds: [],
+      };
+
+      totals.set(part.category_id, {
+        ...current,
+        spent: current.spent - part.amount_minor,
+        refunds:
+          part.amount_minor > 0
+            ? [
+                ...current.refunds,
+                { amount: part.amount_minor, date: entry.purchase_date },
+              ]
+            : current.refunds,
+      });
+    }
+  }
+
+  const categories = [...totals.values()].sort((a, b) => b.spent - a.spent);
+
+  return {
+    categories,
+    spent: categories.reduce((sum, category) => sum + category.spent, 0),
+    otherCurrencies: inMonth.length - euro.length,
+  };
+}

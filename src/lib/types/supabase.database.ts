@@ -9,43 +9,128 @@ export type Json =
 export type Database = {
   public: {
     Tables: {
-      invoices: {
+      categories: {
         Row: {
-          categories: Json | null;
+          archived: boolean;
           created_at: string;
-          date_time: string | null;
-          id: number;
-          name: string | null;
+          id: string;
+          name: string;
+          parent_id: string | null;
+          user_id: string | null;
+        };
+        Insert: never;
+        Update: never;
+        Relationships: [];
+      };
+      receipt_items: {
+        Row: {
+          amount_minor: number;
+          category_id: string;
+          discount_minor: number | null;
+          omitted: boolean;
+          original_title: string | null;
+          position: number;
+          quantity: number | null;
+          receipt_id: string;
+          title: string;
+          unit: string | null;
+          unit_price: number | null;
+        };
+        Insert: never;
+        Update: never;
+        Relationships: [
+          {
+            foreignKeyName: 'receipt_items_receipt_id_fkey';
+            columns: ['receipt_id'];
+            isOneToOne: false;
+            referencedRelation: 'receipts';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
+      receipts: {
+        Row: {
+          created_at: string;
+          id: string;
+          payload_hash: string;
+          scan_id: string | null;
+          transaction_id: string;
+          updated_at: string;
+          user_id: string;
+          version: number;
+        };
+        Insert: never;
+        Update: never;
+        Relationships: [
+          {
+            foreignKeyName: 'receipts_transaction_id_fkey';
+            columns: ['transaction_id'];
+            isOneToOne: true;
+            referencedRelation: 'transactions';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'receipts_scan_id_fkey';
+            columns: ['scan_id'];
+            isOneToOne: true;
+            referencedRelation: 'scans';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
+      scans: {
+        Row: {
+          attempts: number;
+          created_at: string;
+          error_code: string | null;
+          extraction: Json | null;
+          id: string;
+          image_hash: string;
+          image_path: string;
+          model: string | null;
+          status: string;
+          updated_at: string;
+          usage: Json | null;
+          user_id: string;
+        };
+        Insert: never;
+        Update: never;
+        Relationships: [];
+      };
+      transaction_allocations: {
+        Row: {
+          amount_minor: number;
+          category_id: string;
+          transaction_id: string;
+        };
+        Insert: never;
+        Update: never;
+        Relationships: [
+          {
+            foreignKeyName: 'transaction_allocations_transaction_id_fkey';
+            columns: ['transaction_id'];
+            isOneToOne: false;
+            referencedRelation: 'transactions';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
+      transactions: {
+        Row: {
+          amount_minor: number;
+          created_at: string;
+          currency: string;
+          id: string;
+          kind: string;
+          merchant: string;
           note: string | null;
-          original_data: Json | null;
-          picture_id: string | null;
+          purchase_date: string;
+          purchase_time: string | null;
           updated_at: string;
           user_id: string;
         };
-        Insert: {
-          categories?: Json | null;
-          created_at?: string;
-          date_time?: string | null;
-          id?: never;
-          name?: string | null;
-          note?: string | null;
-          original_data?: Json | null;
-          picture_id?: string | null;
-          updated_at?: string;
-          user_id?: string;
-        };
-        Update: {
-          categories?: Json | null;
-          created_at?: string;
-          date_time?: string | null;
-          id?: never;
-          name?: string | null;
-          note?: string | null;
-          original_data?: Json | null;
-          picture_id?: string | null;
-          updated_at?: string;
-          user_id?: string;
-        };
+        Insert: never;
+        Update: never;
         Relationships: [];
       };
       profiles: {
@@ -76,9 +161,7 @@ export type Database = {
     Views: {
       [_ in never]: never;
     };
-    Functions: {
-      [_ in never]: never;
-    };
+    Functions: { save_receipt: { Args: { p_receipt: Json }; Returns: Json } };
     Enums: {
       [_ in never]: never;
     };

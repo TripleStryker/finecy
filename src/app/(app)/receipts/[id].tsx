@@ -1,0 +1,380 @@
+import BodyText from '@/components/BodyText';
+import Button from '@/components/Button';
+import Loader from '@/components/Loader';
+import CategoryPicker from '@/components/receipts/CategoryPicker';
+import DatePicker from '@/components/receipts/DatePicker';
+import ItemRow from '@/components/receipts/ItemRow';
+import Fonts from '@/constants/Fonts';
+import { formatDate } from '@/helpers/dates';
+import { formatAmount, formatMoney } from '@/lib/money';
+import {
+  newItem,
+  reviewDraft,
+  savePayload,
+  type DraftItem,
+  type ReceiptDraft,
+} from '@/lib/receiptDraft';
+import {
+  dropLocalDraft,
+  keepLocalDraft,
+  loadLocalDraft,
+  loadReceipt,
+  newId,
+  receiptPhotoUrl,
+  saveReceipt,
+} from '@/lib/receipts';
+import { useAuth } from '@/providers/AuthProvider';
+import IconSize from '@/svg/enums/IconSize';
+import CloseIcon from '@/svg/icons/CloseIcon';
+import { Image } from 'expo-image';
+import { router, useLocalSearchParams } from 'expo-router';
+import { useEffect, useState } from 'react';
+import {
+  Alert,
+  KeyboardAvoidingView,
+  Platform,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  TextInput,
+  View,
+} from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Toast } from 'toastify-react-native';
+
+const goBack = () =>
+  router.canGoBack() ? router.back() : router.replace('/overview');
+
+export default function ReceiptPage() {
+  const insets = useSafeAreaInsets();
+  const { session } = useAuth();
+  const userId = session?.user.id ?? '';
+  const { id, draft: isDraft } = useLocalSearchParams<{
+    id: string;
+    draft?: string;
+  }>();
+
+  const [draft, setDraft] = useState<ReceiptDraft | null>(null);
+  const [changed, setChanged] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [photoUrl, setPhotoUrl] = useState<string | null>(null);
+  const [choosingDate, setChoosingDate] = useState(false);
+  const [categoryFor, setCategoryFor] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (isDraft) {
+      const local = loadLocalDraft(userId);
+
+      if (local?.id === id) setDraft(local);
+      else goBack();
+
+      return;
+    }
+
+    loadReceipt(id)
+      .then(setDraft)
+      .catch(() => {
+        Toast.show({
+          type: 'error',
+          text1: 'Could not open this receipt',
+          text2: 'Check your connection and try again.',
+        });
+        goBack();
+      });
+  }, [id, isDraft, userId]);
+
+  if (!draft) return <Loader text="Opening receipt" />;
+
+  const update = (values: Partial<ReceiptDraft>) => {
+    const next = { ...draft, ...values };
+
+    setDraft(next);
+    setChanged(true);
+
+    // An unfinished new receipt survives closing the app.
+    if (isDraft) keepLocalDraft(userId, next);
+  };
+
+  const updateItem = (key: string, values: Partial<DraftItem>) =>
+    update({
+      items: draft.items.map((item) =>
+        item.key === key ? { ...item, ...values } : item,
+      ),
+    });
+
+  const addItem = (values?: Partial<DraftItem>) =>
+    update({ items: [...draft.items, newItem(newId(), values)] });
+
+  const review = reviewDraft(draft);
+  const payload = savePayload(draft);
+  const difference = review.difference ?? 0;
+  const show = (minor: number) => formatMoney(minor, draft.currency || 'EUR');
+
+  const save = async () => {
+    if (!payload || saving) return;
+
+    setSaving(true);
+
+    try {
+      await saveReceipt(payload);
+
+      if (isDraft) dropLocalDraft(userId);
+
+      Toast.show({ type: 'success', text1: 'Receipt saved' });
+      router.dismissTo('/overview');
+    } catch (error) {
+      Toast.show({
+        type: 'error',
+        text1: 'Not saved',
+        text2: error instanceof Error ? error.message : 'Please try again.',
+      });
+      setSaving(false);
+    }
+  };
+
+  const close = () => {
+    if (isDraft || !changed) return goBack();
+
+    Alert.alert('Leave without saving?', 'Your changes will be lost.', [
+      { text: 'Stay', style: 'cancel' },
+      { text: 'Leave', style: 'destructive', onPress: goBack },
+    ]);
+  };
+
+  const togglePhoto = async () => {
+    if (photoUrl || !draft.scanId) return setPhotoUrl(null);
+
+    const url = await receiptPhotoUrl(draft.scanId);
+
+    if (url) setPhotoUrl(url);
+    else Toast.show({ type: 'error', text1: 'The photo could not be opened' });
+  };
+
+  return (
+    <KeyboardAvoidingView
+      style={{ flex: 1, backgroundColor: '#1B2128', paddingTop: insets.top }}
+      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+    >
+      <View style={styles.header}>
+        <Pressable
+          style={{ padding: 8 }}
+          accessibilityLabel="Close"
+          onPress={close}
+        >
+          <CloseIcon size={IconSize.MD} />
+        </Pressable>
+
+        <BodyText style={styles.title}>
+          {isDraft ? 'Check your receipt' : 'Receipt'}
+        </BodyText>
+
+        <Pressable
+          style={[styles.save, !payload && { opacity: 0.4 }]}
+          disabled={!payload || saving}
+          onPress={save}
+        >
+          <BodyText style={{ fontFamily: Fonts.Inter700 }}>Save</BodyText>
+        </Pressable>
+      </View>
+
+      <ScrollView
+        keyboardShouldPersistTaps="handled"
+        contentContainerStyle={{
+          padding: 16,
+          gap: 12,
+          paddingBottom: insets.bottom + 32,
+        }}
+      >
+        {draft.scanId && (
+          <Pressable style={styles.linkArea} onPress={togglePhoto}>
+            <BodyText style={styles.link}>
+              {photoUrl ? 'Hide photo' : 'Show photo'}
+            </BodyText>
+          </Pressable>
+        )}
+
+        {photoUrl && (
+          <Image
+            source={{ uri: photoUrl }}
+            style={{ height: 420 }}
+            contentFit="contain"
+            accessibilityLabel="Receipt photo"
+          />
+        )}
+
+        <BodyText style={styles.label}>Store</BodyText>
+        <TextInput
+          style={styles.input}
+          value={draft.merchant}
+          maxLength={200}
+          accessibilityLabel="Store"
+          onChangeText={(merchant) => update({ merchant })}
+        />
+
+        <View style={{ flexDirection: 'row', gap: 12 }}>
+          <View style={{ flex: 1.3, gap: 12 }}>
+            <BodyText style={styles.label}>Date</BodyText>
+            <Pressable
+              style={[styles.input, { justifyContent: 'center' }]}
+              onPress={() => setChoosingDate(true)}
+            >
+              <BodyText style={styles.value}>
+                {draft.date ? formatDate(draft.date) : 'Choose'}
+              </BodyText>
+            </Pressable>
+          </View>
+
+          <View style={{ flex: 1, gap: 12 }}>
+            <BodyText style={styles.label}>Total</BodyText>
+            <TextInput
+              style={styles.input}
+              value={draft.total}
+              keyboardType="numeric"
+              accessibilityLabel="Total"
+              onChangeText={(total) => update({ total })}
+            />
+          </View>
+
+          <View style={{ flex: 0.8, gap: 12 }}>
+            <BodyText style={styles.label}>Currency</BodyText>
+            <TextInput
+              style={styles.input}
+              value={draft.currency}
+              maxLength={3}
+              autoCapitalize="characters"
+              autoCorrect={false}
+              accessibilityLabel="Currency"
+              onChangeText={(currency) =>
+                update({ currency: currency.toUpperCase() })
+              }
+            />
+          </View>
+        </View>
+
+        <BodyText style={[styles.label, { marginTop: 8 }]}>Items</BodyText>
+
+        {draft.items.map((item) => (
+          <ItemRow
+            key={item.key}
+            item={item}
+            onChange={(values) => updateItem(item.key, values)}
+            onChooseCategory={() => setCategoryFor(item.key)}
+          />
+        ))}
+
+        <Pressable style={styles.linkArea} onPress={() => addItem()}>
+          <BodyText style={styles.link}>Add an item</BodyText>
+        </Pressable>
+
+        <View style={styles.summary}>
+          {review.problems.map((problem) => (
+            <BodyText key={problem} style={styles.problem}>
+              {problem}
+            </BodyText>
+          ))}
+
+          {review.itemsTotal !== null && (
+            <BodyText style={styles.value}>
+              Items add up to {show(review.itemsTotal)}
+            </BodyText>
+          )}
+
+          {difference !== 0 && (
+            <>
+              <BodyText style={styles.problem}>
+                {difference > 0
+                  ? `The items are ${show(difference)} less than the total. Check for a missing item or a wrong amount.`
+                  : `The items are ${show(-difference)} more than the total. Check for a missed discount or a wrong amount.`}
+              </BodyText>
+
+              <Button
+                text="Add as an adjustment"
+                color="#262D34"
+                borderColor="#5AA4FE"
+                onPress={() =>
+                  addItem({
+                    title: 'Adjustment',
+                    categoryId: 'adjustment',
+                    amount: formatAmount(difference, draft.currency),
+                  })
+                }
+              />
+            </>
+          )}
+        </View>
+
+        <BodyText style={styles.label}>Note</BodyText>
+        <TextInput
+          style={[styles.input, styles.note]}
+          value={draft.note}
+          multiline
+          maxLength={2000}
+          accessibilityLabel="Note"
+          onChangeText={(note) => update({ note })}
+        />
+      </ScrollView>
+
+      {choosingDate && (
+        <DatePicker
+          date={draft.date}
+          onChoose={(date) => {
+            setChoosingDate(false);
+            if (date) update({ date });
+          }}
+        />
+      )}
+
+      {categoryFor && (
+        <CategoryPicker
+          onChoose={(categoryId) => {
+            setCategoryFor(null);
+            if (categoryId) updateItem(categoryFor, { categoryId });
+          }}
+        />
+      )}
+
+      {saving && <Loader text="Saving" />}
+    </KeyboardAvoidingView>
+  );
+}
+
+const styles = StyleSheet.create({
+  header: {
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    borderBottomWidth: 1,
+    borderBottomColor: '#343B42',
+  },
+  title: { color: 'white', fontSize: 17, fontFamily: Fonts.Inter700 },
+  save: {
+    paddingVertical: 10,
+    paddingHorizontal: 20,
+    borderRadius: 100,
+    backgroundColor: 'white',
+  },
+  label: { color: '#9BA2AA' },
+  value: { color: 'white', fontSize: 16 },
+  input: {
+    height: 50,
+    borderWidth: 1,
+    borderColor: '#4B535B',
+    borderRadius: 12,
+    paddingHorizontal: 14,
+    color: 'white',
+    fontFamily: Fonts.Inter400,
+    fontSize: 16,
+  },
+  note: { height: 90, paddingVertical: 12, textAlignVertical: 'top' },
+  linkArea: { paddingVertical: 10, alignSelf: 'flex-start' },
+  link: { color: '#5AA4FE', fontSize: 16 },
+  summary: {
+    gap: 10,
+    padding: 16,
+    borderRadius: 12,
+    backgroundColor: '#262D34',
+  },
+  problem: { color: '#FEC84B', fontSize: 15 },
+});

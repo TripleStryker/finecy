@@ -1,246 +1,311 @@
-import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { router } from 'expo-router';
-import { storage } from '@/lib/storage';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { CameraView, useCameraPermissions } from 'expo-camera';
-import { useRef, useState } from 'react';
-import Loader from '@/components/Loader';
-import { Toast } from 'toastify-react-native';
-import { FunctionsHttpError } from '@supabase/supabase-js';
-import { supabase } from '@/lib/supabase';
-import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
+import BodyText from '@/components/BodyText';
 import Button from '@/components/Button';
+import Loader from '@/components/Loader';
+import { draftFromScan, emptyDraft } from '@/lib/receiptDraft';
+import {
+  keepLocalDraft,
+  loadLocalDraft,
+  newId,
+  scanReceipt,
+} from '@/lib/receipts';
+import { useAuth } from '@/providers/AuthProvider';
 import FA6 from '@expo/vector-icons/FontAwesome6';
-import IonIcons from '@expo/vector-icons/Ionicons';
-import type InvoiceInfoExtractorPayload from '@/types/InvoiceInfoExtractorPayload';
+import Ionicons from '@expo/vector-icons/Ionicons';
+import { CameraView, useCameraPermissions } from 'expo-camera';
+import { Image } from 'expo-image';
+import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
+import * as ImagePicker from 'expo-image-picker';
+import { router, useFocusEffect } from 'expo-router';
+import { useCallback, useRef, useState } from 'react';
+import { Alert, Pressable, StyleSheet, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Toast } from 'toastify-react-native';
 
-export default function ScanInvoicePage() {
+const MAX_WIDTH = 1600;
+
+type Photo = { scanId: string; uri: string; base64: string };
+
+export default function ScanReceiptPage() {
   const insets = useSafeAreaInsets();
+  const { session } = useAuth();
+  const userId = session?.user.id ?? '';
 
   const cameraRef = useRef<CameraView>(null);
-
   const [permission, requestPermission] = useCameraPermissions();
 
+  const [focused, setFocused] = useState(false);
   const [torchEnabled, setTorchEnabled] = useState(false);
+  const [busy, setBusy] = useState('');
+  const [photo, setPhoto] = useState<Photo | null>(null);
+  const [draftId, setDraftId] = useState<string>();
 
-  const [handlingPicture, setHandlingPicture] = useState(false);
-  const [statusText, setStatusText] = useState('');
+  useFocusEffect(
+    useCallback(() => {
+      setFocused(true);
+      setDraftId(loadLocalDraft(userId)?.id);
 
-  // Camera permissions are still loading.
-  if (!permission) {
-    return <View />;
-  }
+      return () => setFocused(false);
+    }, [userId]),
+  );
 
-  // Camera permissions are not granted yet..
-  if (!permission.granted) {
+  const run = async (label: string, work: () => Promise<void>) => {
+    if (busy) return;
+
+    setBusy(label);
+
+    try {
+      await work();
+    } catch (error) {
+      Toast.show({
+        type: 'error',
+        text1: 'That did not work',
+        text2: error instanceof Error ? error.message : 'Please try again.',
+      });
+    } finally {
+      setBusy('');
+    }
+  };
+
+  const prepare = async (source: { uri: string; width: number }) => {
+    const context = ImageManipulator.manipulate(source.uri);
+
+    if (source.width > MAX_WIDTH) context.resize({ width: MAX_WIDTH });
+
+    const image = await context.renderAsync();
+    const { uri, base64 } = await image.saveAsync({
+      compress: 0.8,
+      format: SaveFormat.JPEG,
+      base64: true,
+    });
+
+    if (!base64) throw new Error('This photo could not be opened.');
+
+    // Trying the same photo again reuses its id, so a finished scan is never paid for twice.
+    setPhoto({ scanId: newId(), uri, base64 });
+  };
+
+  const takePhoto = () =>
+    run('Preparing photo', async () => {
+      const taken = await cameraRef.current?.takePictureAsync({
+        shutterSound: false,
+      });
+
+      if (!taken) throw new Error('No photo was taken. Please try again.');
+
+      await prepare(taken);
+    });
+
+  const choosePhoto = () =>
+    run('Preparing photo', async () => {
+      const result = await ImagePicker.launchImageLibraryAsync({
+        mediaTypes: ['images'],
+      });
+
+      if (!result.canceled) await prepare(result.assets[0]);
+    });
+
+  const openDraft = (id: string) => {
+    setPhoto(null);
+    router.push(`/receipts/${id}?draft=1`);
+  };
+
+  // A new receipt replaces an unfinished one only after the person agrees.
+  const replacingDraft = (action: () => void) => {
+    if (!draftId) return action();
+
+    Alert.alert(
+      'Replace your unfinished receipt?',
+      'The receipt you have not saved yet will be removed.',
+      [
+        { text: 'Keep it', style: 'cancel' },
+        { text: 'Replace', style: 'destructive', onPress: action },
+      ],
+    );
+  };
+
+  const readPhoto = ({ scanId, base64 }: Photo) =>
+    run('Reading your receipt', async () => {
+      const result = await scanReceipt(scanId, base64);
+
+      keepLocalDraft(userId, draftFromScan(scanId, result.extraction));
+
+      if (result.already_saved) {
+        Toast.show({
+          type: 'warn',
+          text1: 'You may have this one already',
+          text2: 'You saved a receipt from the same photo before.',
+        });
+      }
+
+      openDraft(scanId);
+    });
+
+  const enterByHand = () => {
+    const draft = emptyDraft(newId());
+
+    keepLocalDraft(userId, draft);
+    openDraft(draft.id);
+  };
+
+  const finishDraft = draftId && (
+    <Button
+      text="Finish your last receipt"
+      onPress={() => openDraft(draftId)}
+    />
+  );
+
+  const otherWays = (
+    <View style={styles.links}>
+      <Pressable style={styles.link} onPress={choosePhoto}>
+        <BodyText style={styles.linkText}>Choose a photo</BodyText>
+      </Pressable>
+
+      <Pressable
+        style={styles.link}
+        onPress={() => replacingDraft(enterByHand)}
+      >
+        <BodyText style={styles.linkText}>Enter by hand</BodyText>
+      </Pressable>
+    </View>
+  );
+
+  if (photo) {
     return (
-      <View style={[styles.container, { paddingTop: insets.top }]}>
-        <Text style={styles.message}>
-          We need your permission to show the camera
-        </Text>
+      <View style={[styles.screen, { paddingTop: insets.top }]}>
+        <Image
+          source={{ uri: photo.uri }}
+          style={{ flex: 1 }}
+          contentFit="contain"
+          accessibilityLabel="Your receipt photo"
+        />
 
-        <Button onPress={requestPermission} text="Grant permission" />
+        <View style={{ padding: 20, gap: 10 }}>
+          <BodyText style={styles.advice}>
+            Can you read the total and every line? The photo is sent to OpenAI
+            to be read.
+          </BodyText>
+
+          <Button
+            text="Read this receipt"
+            onPress={() => replacingDraft(() => readPhoto(photo))}
+          />
+
+          <Button
+            text="Use another photo"
+            color="#1B2128"
+            borderColor="#5AA4FE"
+            onPress={() => setPhoto(null)}
+          />
+        </View>
+
+        {!!busy && <Loader text={busy} />}
       </View>
     );
   }
 
-  const takePicture = async () => {
-    if (handlingPicture) {
-      return;
-    }
-    setHandlingPicture(true);
-
-    setStatusText('Saving image');
-    console.log(`[InvoiceDetector] Saving image`);
-
-    const photo = await cameraRef.current?.takePictureAsync({
-      shutterSound: false,
-    });
-
-    if (!photo) {
-      Toast.show({
-        type: 'error',
-
-        text1: 'Something went wrong',
-        text2: 'No photo taken, please try again',
-      });
-
-      console.log('[InvoiceDetector] No photo taken');
-
-      setHandlingPicture(false);
-
-      return;
-    }
-
-    setStatusText('Resizing image');
-    console.log(`[InvoiceDetector] Resizing image`);
-
-    const imgRef = await ImageManipulator.manipulate(photo.uri)
-      .resize({
-        width: 1024,
-      })
-      .renderAsync()
-      .then((imgRef) => {
-        setStatusText('Saving resized image');
-        console.log(`[InvoiceDetector] Saving resized image`);
-
-        return imgRef.saveAsync({
-          compress: 0.8,
-          format: SaveFormat.WEBP,
-          base64: true,
-        });
-      });
-
-    setStatusText('Sending image to server');
-    console.log(`[InvoiceDetector] Sending image to server`);
-
-    const { error, data } =
-      await supabase.functions.invoke<InvoiceInfoExtractorPayload>(
-        'invoice-info-extractor',
-        { body: imgRef.base64 },
-      );
-
-    setStatusText('Handling server response');
-    console.log(`[InvoiceDetector] Handling server response`);
-
-    if (error) {
-      const message =
-        error instanceof FunctionsHttpError
-          ? await error.context.json()
-          : error.message;
-
-      console.log(`[InvoiceDetector] Error: ${message}`);
-
-      Toast.show({
-        type: 'error',
-
-        text1: 'Something went wrong',
-        text2: 'There was an server error, please try again',
-      });
-    }
-
-    if (!data) {
-      console.log('[InvoiceDetector] No data returned from function');
-
-      Toast.show({
-        type: 'error',
-
-        text1: 'Something went wrong',
-        text2: 'Invoice was not detected, please try again',
-      });
-
-      setHandlingPicture(false);
-
-      return;
-    }
-
-    console.log('[InvoiceDetector] Invoice data:', data.invoiceData);
-    console.log('[InvoiceDetector] Storage data:', data.storageData);
-
-    setStatusText('Invoice detected');
-    console.log(`[InvoiceDetector] Invoice detected`);
-
-    Toast.show({
-      type: 'success',
-
-      text1: 'Invoice detected',
-    });
-
-    setHandlingPicture(false);
-
-    storage.set('detectedInvoicePayload', data);
-
-    router.push('/invoices/add');
-  };
-
   return (
-    <>
-      <View style={{ flex: 1 }}>
-        <View style={{ flex: 1, backgroundColor: '#1B2128' }}>
-          <CameraView
-            style={{ flex: 1 }}
-            ref={cameraRef}
-            autofocus="on"
-            enableTorch={torchEnabled}
-            responsiveOrientationWhenOrientationLocked
-          />
+    <View style={styles.screen}>
+      {permission?.granted ? (
+        <>
+          {focused && (
+            <CameraView
+              style={{ flex: 1 }}
+              ref={cameraRef}
+              autofocus="on"
+              enableTorch={torchEnabled}
+              responsiveOrientationWhenOrientationLocked
+            />
+          )}
 
           <Pressable
             style={[
-              styles.torchBtn,
-              torchEnabled && {
-                backgroundColor: 'white',
-                borderWidth: 2,
-                borderColor: '#0D6EFD',
-              },
+              styles.torch,
+              { top: insets.top + 16 },
+              torchEnabled && { backgroundColor: 'white' },
             ]}
-            onPress={() => setTorchEnabled((prev) => !prev)}
+            accessibilityLabel="Flashlight"
+            onPress={() => setTorchEnabled((enabled) => !enabled)}
           >
-            <IonIcons
+            <Ionicons
               name="flashlight"
-              size={24}
+              size={22}
               color={torchEnabled ? '#0D6EFD' : 'white'}
             />
           </Pressable>
 
-          <Pressable
-            style={styles.captureBtn}
-            onPress={takePicture}
-            disabled={handlingPicture}
-          >
-            <FA6 name="camera" size={24} color="white" />
-          </Pressable>
+          <View style={styles.controls}>
+            {finishDraft}
 
-          {handlingPicture && <Loader text={statusText} />}
+            <Pressable
+              style={styles.capture}
+              accessibilityLabel="Take photo"
+              onPress={takePhoto}
+              disabled={!!busy}
+            >
+              <FA6 name="camera" size={24} color="white" />
+            </Pressable>
+
+            {otherWays}
+          </View>
+        </>
+      ) : (
+        <View style={styles.permission}>
+          {finishDraft}
+
+          <BodyText style={styles.advice}>
+            Allow the camera to photograph receipts, or add one another way.
+          </BodyText>
+
+          {permission && (
+            <Button text="Allow camera" onPress={requestPermission} />
+          )}
+
+          {otherWays}
         </View>
-      </View>
-    </>
+      )}
+
+      {!!busy && <Loader text={busy} />}
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    justifyContent: 'center',
-
-    paddingHorizontal: 20,
-  },
-  message: {
-    textAlign: 'center',
-    paddingBottom: 10,
-  },
-
-  captureBtn: {
+  screen: { flex: 1, backgroundColor: '#1B2128' },
+  permission: { flex: 1, justifyContent: 'center', padding: 20, gap: 16 },
+  advice: { color: '#D0D5DD', fontSize: 15, textAlign: 'center' },
+  torch: {
     position: 'absolute',
-    bottom: 50,
-    left: '50%',
-    transform: [{ translateX: '-50%' }],
-
-    display: 'flex',
-    justifyContent: 'center',
+    right: 20,
+    width: 48,
+    height: 48,
+    borderRadius: 24,
     alignItems: 'center',
-
-    backgroundColor: '#0D6EFD',
-
-    width: 75,
-    aspectRatio: 1,
-
-    borderRadius: '30%',
+    justifyContent: 'center',
+    backgroundColor: '#1B2128AA',
   },
-  torchBtn: {
+  controls: {
     position: 'absolute',
-    bottom: 58.5,
-    left: 30,
-
-    display: 'flex',
-    justifyContent: 'center',
+    bottom: 0,
+    left: 0,
+    right: 0,
+    padding: 20,
+    gap: 16,
     alignItems: 'center',
-
-    backgroundColor: '#0D6EFD',
-
-    width: 60,
-    aspectRatio: 1,
-
-    borderRadius: '30%',
   },
+  capture: {
+    width: 76,
+    height: 76,
+    borderRadius: 24,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#0D6EFD',
+  },
+  links: { flexDirection: 'row', justifyContent: 'center', gap: 12 },
+  link: {
+    paddingVertical: 12,
+    paddingHorizontal: 18,
+    borderRadius: 100,
+    backgroundColor: '#343B42',
+  },
+  linkText: { color: 'white', fontSize: 15 },
 });

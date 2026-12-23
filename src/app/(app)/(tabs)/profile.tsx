@@ -1,12 +1,15 @@
 import Button from '@/components/Button';
 import HeadlineText from '@/components/HeadlineText';
+import { dropLocalDraft } from '@/lib/receipts';
 import { supabase } from '@/lib/supabase';
+import { useAuth } from '@/providers/AuthProvider';
 import { router } from 'expo-router';
 import { View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 export default function ProfilePage() {
   const insets = useSafeAreaInsets();
+  const { session } = useAuth();
 
   return (
     <View
@@ -23,6 +26,8 @@ export default function ProfilePage() {
         <Button
           text="Sign out"
           onPress={() => {
+            if (session) dropLocalDraft(session.user.id);
+
             supabase.auth.signOut().then(() => {
               router.replace('/auth/sign-in');
             });

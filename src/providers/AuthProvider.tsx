@@ -1,3 +1,4 @@
+import Loader from '@/components/Loader';
 import { supabase } from '@/lib/supabase';
 import type { Tables } from '@/lib/types/supabase.database';
 import { Session } from '@supabase/supabase-js';
@@ -30,24 +31,25 @@ export default function AuthProvider({ children }: PropsWithChildren) {
   useEffect(() => {
     const { data: listener } = supabase.auth.onAuthStateChange(
       (_event, session) => {
+        setSession(session);
+        setLoading(false);
+
+        if (!session) {
+          setProfile(null);
+
+          return;
+        }
+
         // Supabase holds a lock while this callback runs, so the profile must be
-        // loaded after it returns, otherwise the app can freeze at sign-in.
+        // requested after it returns, otherwise the app can freeze at sign-in.
         setTimeout(async () => {
-          if (session) {
-            const { data } = await supabase
-              .from('profiles')
-              .select('*')
-              .eq('id', session.user.id)
-              .single();
+          const { data } = await supabase
+            .from('profiles')
+            .select('*')
+            .eq('id', session.user.id)
+            .single();
 
-            setProfile(data);
-          } else {
-            setProfile(null);
-          }
-
-          setSession(session);
-
-          setLoading(false);
+          setProfile(data);
         }, 0);
       },
     );
@@ -63,7 +65,7 @@ export default function AuthProvider({ children }: PropsWithChildren) {
         profile,
       }}
     >
-      {children}
+      {loading ? <Loader /> : children}
     </AuthContext.Provider>
   );
 }

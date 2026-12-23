@@ -18,7 +18,8 @@ export default tseslint.config(
   {
     ignores: [
       'src/lib/types/supabase.database.ts',
-      'supabase/functions/**',
+      'supabase/**',
+      'tests/**',
       '*.config.js',
     ],
   },

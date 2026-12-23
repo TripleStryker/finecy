@@ -78,6 +78,15 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
         recordAudioAndroid: false,
       },
     ],
+    [
+      'expo-image-picker',
+      {
+        photosPermission: 'Allow $(PRODUCT_NAME) to open receipt photos',
+        // Must match expo-camera: 'false' would remove the camera permission from the whole app.
+        cameraPermission: 'Allow $(PRODUCT_NAME) to access your camera',
+        microphonePermission: false,
+      },
+    ],
     ['expo-dev-launcher', { launchMode: 'most-recent' }],
 
     // [
