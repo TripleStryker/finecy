@@ -12,15 +12,16 @@ import {
   type LedgerEntry,
 } from '@/lib/monthSummary';
 import { supabase } from '@/lib/supabase';
+import { useCategories } from '@/providers/CategoriesProvider';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { categoryName } from '../../../../supabase/functions/scan-receipt/categories';
 
 export default function DashboardPage() {
   const insets = useSafeAreaInsets();
+  const { categories } = useCategories();
 
   const [month, setMonth] = useState(() => monthOf(toCalendarDate(new Date())));
   const [entries, setEntries] = useState<LedgerEntry[] | null>(null);
@@ -55,7 +56,7 @@ export default function DashboardPage() {
     setMonth(shiftMonth(month, by));
   };
 
-  const summary = entries && summarizeMonth(entries, month);
+  const summary = entries && summarizeMonth(entries, month, categories);
 
   return (
     <ScrollView
@@ -106,7 +107,7 @@ export default function DashboardPage() {
         <SpendingLine
           key={category.categoryId}
           icon={<CategoryBadge id={category.categoryId} />}
-          label={categoryName(category.categoryId)}
+          label={categories.name(category.categoryId)}
           spent={category.spent}
           refunds={category.refunds}
           onPress={() =>

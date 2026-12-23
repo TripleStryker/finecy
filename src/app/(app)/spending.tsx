@@ -12,6 +12,7 @@ import {
   type Purchase,
   type SpendingRow,
 } from '@/lib/spending';
+import { useCategories } from '@/providers/CategoriesProvider';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useState, type PropsWithChildren } from 'react';
@@ -28,6 +29,7 @@ const Section = ({ title, children }: PropsWithChildren<{ title: string }>) => (
 /** One category in one month, and optionally one place: from groups down to products. */
 export default function SpendingPage() {
   const insets = useSafeAreaInsets();
+  const { categories } = useCategories();
   const { month, category, place } = useLocalSearchParams<{
     month: string;
     category: string;
@@ -56,12 +58,19 @@ export default function SpendingPage() {
     }, [month]),
   );
 
-  const detail = purchases && spendingDetail(purchases, month, category, place);
+  const detail =
+    purchases && spendingDetail(purchases, month, category, place, categories);
   const before =
     purchases &&
-    spendingDetail(purchases, shiftMonth(month, -1), category, place);
+    spendingDetail(
+      purchases,
+      shiftMonth(month, -1),
+      category,
+      place,
+      categories,
+    );
   const hasGroups = !!detail && detail.groups.length > 0;
-  const name = selectionName(category);
+  const name = selectionName(category, categories);
 
   const open = (params: { category?: string; place?: string }) =>
     router.push({

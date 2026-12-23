@@ -1,9 +1,10 @@
 import { createClient } from 'npm:@supabase/supabase-js@2';
+import type { OwnCategory } from './categories.ts';
 import {
+  buildPrompt,
+  buildSchema,
   checkExtraction,
-  EXTRACTION_SCHEMA,
   imageType,
-  PROMPT,
 } from './extraction.ts';
 
 const MAX_IMAGE_BYTES = 6 * 1024 * 1024;
@@ -30,7 +31,12 @@ const secretKey = () => {
 
 class ScanError extends Error {}
 
-async function readReceipt(image: string, type: string, model: string) {
+async function readReceipt(
+  image: string,
+  type: string,
+  model: string,
+  own: OwnCategory[],
+) {
   const response = await fetch('https://api.openai.com/v1/responses', {
     method: 'POST',
     signal: AbortSignal.timeout(MODEL_TIMEOUT_MS),
@@ -43,7 +49,7 @@ async function readReceipt(image: string, type: string, model: string) {
       store: false,
       max_output_tokens: 16_000,
       reasoning: { effort: Deno.env.get('OPENAI_EFFORT') || 'low' },
-      instructions: PROMPT,
+      instructions: buildPrompt(own),
       input: [
         {
           role: 'user',
@@ -61,7 +67,7 @@ async function readReceipt(image: string, type: string, model: string) {
           type: 'json_schema',
           name: 'receipt',
           strict: true,
-          schema: EXTRACTION_SCHEMA,
+          schema: buildSchema(own),
         },
       },
     }),
@@ -89,7 +95,7 @@ async function readReceipt(image: string, type: string, model: string) {
   }
 
   return {
-    extraction: checkExtraction(JSON.parse(output)),
+    extraction: checkExtraction(JSON.parse(output), own),
     usage: result.usage,
   };
 }
@@ -192,7 +198,19 @@ Deno.serve(async (req) => {
 
     if (uploadError) throw new ScanError('server_error');
 
-    const { extraction, usage } = await readReceipt(image, type, model);
+    // Without them the scan still works; it just can't suggest the person's own categories.
+    const { data: own } = await admin
+      .from('categories')
+      .select('id, name, parent_id')
+      .eq('user_id', user.id)
+      .eq('archived', false);
+
+    const { extraction, usage } = await readReceipt(
+      image,
+      type,
+      model,
+      own ?? [],
+    );
 
     if (!extraction) {
       await finish({ status: 'failed', error_code: 'unreadable', usage });

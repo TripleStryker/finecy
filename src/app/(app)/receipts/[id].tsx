@@ -4,8 +4,10 @@ import Loader from '@/components/Loader';
 import CategoryPicker from '@/components/receipts/CategoryPicker';
 import DatePicker from '@/components/receipts/DatePicker';
 import ItemRow from '@/components/receipts/ItemRow';
+import MemoryPrompt from '@/components/receipts/MemoryPrompt';
 import Fonts from '@/constants/Fonts';
 import { formatDate } from '@/helpers/dates';
+import { declinePlace, lessonsFrom } from '@/lib/categoryMemory';
 import { formatAmount, formatMoney } from '@/lib/money';
 import {
   newItem,
@@ -21,9 +23,11 @@ import {
   loadReceipt,
   newId,
   receiptPhotoUrl,
+  remember,
   saveReceipt,
 } from '@/lib/receipts';
 import { useAuth } from '@/providers/AuthProvider';
+import { useCategories } from '@/providers/CategoriesProvider';
 import IconSize from '@/svg/enums/IconSize';
 import CloseIcon from '@/svg/icons/CloseIcon';
 import { Image } from 'expo-image';
@@ -48,6 +52,7 @@ const goBack = () =>
 export default function ReceiptPage() {
   const insets = useSafeAreaInsets();
   const { session } = useAuth();
+  const { categories } = useCategories();
   const userId = session?.user.id ?? '';
   const { id, draft: isDraft } = useLocalSearchParams<{
     id: string;
@@ -120,7 +125,21 @@ export default function ReceiptPage() {
 
       if (isDraft) dropLocalDraft(userId);
 
-      Toast.show({ type: 'success', text1: 'Receipt saved' });
+      const lessons = lessonsFrom(draft, categories);
+      const remembered = await remember(lessons).then(
+        () => true,
+        () => false,
+      );
+
+      Toast.show({
+        type: remembered ? 'success' : 'warn',
+        text1: 'Receipt saved',
+        text2: !remembered
+          ? 'Your category choices could not be remembered this time.'
+          : lessons.some((lesson) => lesson.category_id)
+            ? 'Your category choices are remembered.'
+            : undefined,
+      });
       router.dismissTo('/overview');
     } catch (error) {
       Toast.show({
@@ -253,6 +272,29 @@ export default function ReceiptPage() {
 
         <BodyText style={[styles.label, { marginTop: 8 }]}>Items</BodyText>
 
+        {draft.placeQuestion && (
+          <View style={styles.summary}>
+            {draft.placeQuestion.answer === 'none' ? (
+              <MemoryPrompt
+                text={`You put everything from ${draft.placeQuestion.label} in ${categories.name(draft.placeQuestion.categoryId)} last time. Always do that?`}
+                onAlways={() =>
+                  draft.placeQuestion &&
+                  update({
+                    placeQuestion: { ...draft.placeQuestion, answer: 'always' },
+                  })
+                }
+                onDecline={() => update(declinePlace(draft))}
+              />
+            ) : (
+              <BodyText style={styles.label}>
+                From now on everything from {draft.placeQuestion.label} goes to{' '}
+                {categories.name(draft.placeQuestion.categoryId)} without
+                asking.
+              </BodyText>
+            )}
+          </View>
+        )}
+
         {draft.items.map((item) => (
           <ItemRow
             key={item.key}
@@ -328,7 +370,9 @@ export default function ReceiptPage() {
         <CategoryPicker
           onChoose={(categoryId) => {
             setCategoryFor(null);
-            if (categoryId) updateItem(categoryFor, { categoryId });
+            if (categoryId) {
+              updateItem(categoryFor, { categoryId, question: undefined });
+            }
           }}
         />
       )}

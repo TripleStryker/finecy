@@ -177,30 +177,8 @@ export const TAXONOMY: Category[] = [
   { id: 'adjustment', name: 'Adjustment' }, // made by the app, never by the scanner
 ];
 
-export type SelectableCategory = {
+export type OwnCategory = {
   id: string;
   name: string;
-  parentId: string | null;
-  hint?: string;
+  parent_id: string | null;
 };
-
-export const ALL_CATEGORIES: SelectableCategory[] = TAXONOMY.flatMap(
-  ({ children = [], ...parent }) => [
-    { ...parent, parentId: null },
-    ...children.map((child) => ({ ...child, parentId: parent.id })),
-  ],
-);
-
-const byId = new Map(ALL_CATEGORIES.map((entry) => [entry.id, entry]));
-
-export const categoryName = (id: string) => byId.get(id)?.name ?? 'Other';
-
-/** The main category an id belongs to. An id this version does not know counts as Other. */
-export const mainCategory = (id: string) => {
-  const entry = byId.get(id);
-
-  return entry ? (entry.parentId ?? entry.id) : 'other';
-};
-
-export const subcategories = (id: string) =>
-  TAXONOMY.find((entry) => entry.id === id)?.children ?? [];

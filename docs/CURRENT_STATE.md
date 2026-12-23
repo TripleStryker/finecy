@@ -18,6 +18,9 @@ a local copy, and a walk through the screens in a browser with made-up data.
 - Receipt list, reopening a receipt, and a monthly dashboard that refreshes after saving.
 - Spending opens from a category to item groups, places, products and receipts. The category list
   is `supabase/functions/scan-receipt/categories.ts`.
+- People can make their own categories. Corrections are remembered on the server and applied in the
+  app after the scan (`src/lib/categoryMemory.ts`), so `scans.extraction` always holds the scanner's
+  own choices.
 - The scanner identifies the user from their sign-in, and limits scans per user and per day.
 
 ## Not checked yet
@@ -27,7 +30,9 @@ a local copy, and a walk through the screens in a browser with made-up data.
 
 ## Online
 
-- All migrations are applied. `supabase/tests/receipts.sql` passed there before subcategories were added,
+- All migrations are applied except `20261223160500_own_categories_and_memory.sql`. Until it is, own
+  categories and remembered corrections do not work online. The deployed scanner does not offer own
+  categories yet either. `supabase/tests/receipts.sql` passed there before subcategories were added,
   and passes on a local copy with them.
 - `scan-receipt` is deployed. Before subcategories were added, it read a first real, one-item receipt correctly.
 
@@ -42,4 +47,4 @@ a local copy, and a walk through the screens in a browser with made-up data.
 
 - `npm test`, `npm run lint`, `npx tsc --noEmit`
 - `deno test --allow-env --no-lock supabase/tests/scan-receipt.test.ts`
-- `supabase/tests/receipts.sql` in a database with the migrations applied (it rolls back)
+- `supabase/tests/receipts.sql` and `categories.sql` in a database with the migrations applied (they roll back)

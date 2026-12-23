@@ -1,14 +1,17 @@
 import BodyText from '@/components/BodyText';
 import Button from '@/components/Button';
 import Loader from '@/components/Loader';
+import { applyMemory } from '@/lib/categoryMemory';
 import { draftFromScan, emptyDraft } from '@/lib/receiptDraft';
 import {
   keepLocalDraft,
   loadLocalDraft,
+  loadMemory,
   newId,
   scanReceipt,
 } from '@/lib/receipts';
 import { useAuth } from '@/providers/AuthProvider';
+import { useCategories } from '@/providers/CategoriesProvider';
 import FA6 from '@expo/vector-icons/FontAwesome6';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { CameraView, useCameraPermissions } from 'expo-camera';
@@ -28,6 +31,7 @@ type Photo = { scanId: string; uri: string; base64: string };
 export default function ScanReceiptPage() {
   const insets = useSafeAreaInsets();
   const { session } = useAuth();
+  const { categories } = useCategories();
   const userId = session?.user.id ?? '';
 
   const cameraRef = useRef<CameraView>(null);
@@ -125,9 +129,19 @@ export default function ScanReceiptPage() {
 
   const readPhoto = ({ scanId, base64 }: Photo) =>
     run('Reading your receipt', async () => {
-      const result = await scanReceipt(scanId, base64);
+      const [result, memory] = await Promise.all([
+        scanReceipt(scanId, base64),
+        loadMemory().catch(() => []), // without it, the scanner's own choices are shown
+      ]);
 
-      keepLocalDraft(userId, draftFromScan(scanId, result.extraction));
+      keepLocalDraft(
+        userId,
+        applyMemory(
+          draftFromScan(scanId, result.extraction),
+          memory,
+          categories,
+        ),
+      );
 
       if (result.already_saved) {
         Toast.show({

@@ -1,8 +1,4 @@
-import {
-  categoryName,
-  mainCategory,
-  subcategories,
-} from '../../supabase/functions/scan-receipt/categories.ts';
+import { BUILT_IN, type CategoryIndex } from './categoryIndex.ts';
 import { monthOf } from './monthSummary.ts';
 
 export type Purchase = {
@@ -39,15 +35,22 @@ export type ReceiptPart = {
 /** Selects only the items of a main category that have no subcategory. */
 const UNSORTED = '/unsorted';
 
-const isSelected = (selection: string, categoryId: string) =>
+const isSelected = (
+  categories: CategoryIndex,
+  selection: string,
+  categoryId: string,
+) =>
   selection.endsWith(UNSORTED)
     ? categoryId === selection.slice(0, -UNSORTED.length)
-    : categoryId === selection || mainCategory(categoryId) === selection;
+    : categoryId === selection || categories.main(categoryId) === selection;
 
-export const selectionName = (selection: string) =>
+export const selectionName = (
+  selection: string,
+  categories: CategoryIndex = BUILT_IN,
+) =>
   selection.endsWith(UNSORTED)
-    ? `${categoryName(selection.slice(0, -UNSORTED.length))}, not sorted`
-    : categoryName(selection);
+    ? `${categories.name(selection.slice(0, -UNSORTED.length))}, not sorted`
+    : categories.name(selection);
 
 /** One place may be printed as "KEBABOOM OÜ" on one receipt and typed as "Kebaboom" on another. */
 export const placeKey = (merchant: string) => {
@@ -72,6 +75,7 @@ export function spendingDetail(
   month: string,
   category: string,
   place?: string,
+  categories: CategoryIndex = BUILT_IN,
 ) {
   const groups = new Map<string, SpendingRow>();
   const places = new Map<string, SpendingRow>();
@@ -97,7 +101,8 @@ export function spendingDetail(
     }
 
     for (const item of receipt.receipt_items) {
-      if (item.omitted || !isSelected(category, item.category_id)) continue;
+      if (item.omitted || !isSelected(categories, category, item.category_id))
+        continue;
 
       const amount = item.amount_minor;
       const add = (
@@ -124,7 +129,7 @@ export function spendingDetail(
       add(
         groups,
         isMain ? category + UNSORTED : item.category_id,
-        isMain ? 'Not sorted' : categoryName(item.category_id),
+        isMain ? 'Not sorted' : categories.name(item.category_id),
       );
       add(places, placeKey(merchant), merchant);
       add(products, titleKey(item.title), item.title);
@@ -147,7 +152,9 @@ export function spendingDetail(
 
   return {
     spent,
-    groups: subcategories(category).length > 0 ? sorted(groups) : [],
+    groups: categories.all.some(({ parentId }) => parentId === category)
+      ? sorted(groups)
+      : [],
     places: sorted(places),
     products: sorted(products),
     receipts: [...receipts.values()],

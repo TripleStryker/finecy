@@ -7,7 +7,6 @@ import SmileyIcon from '@/svg/icons/SmileyIcon';
 import TransportIcon from '@/svg/icons/TransportIcon';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import type { ComponentProps, ComponentType } from 'react';
-import { mainCategory } from '../../supabase/functions/scan-receipt/categories';
 
 const ionicon = (name: ComponentProps<typeof Ionicons>['name']) =>
   function CategoryIonicon({ size, color }: IconProps) {
@@ -29,5 +28,16 @@ const LOOKS: Record<string, { color: string; Icon: ComponentType<IconProps> }> =
     adjustment: { color: '#475467', Icon: FolderIcon },
   };
 
-export const categoryLook = (id: string) =>
-  LOOKS[mainCategory(id)] ?? LOOKS.other;
+const OWN_COLORS = ['#C11574', '#175CD3', '#4E5BA6', '#087443', '#9E77ED'];
+const OwnIcon = ionicon('pricetag-outline');
+
+/** The look of a main category. One a person made gets a colour that never changes. */
+export const categoryLook = (mainId: string) =>
+  LOOKS[mainId] ?? {
+    color:
+      OWN_COLORS[
+        [...mainId].reduce((sum, char) => sum + char.charCodeAt(0), 0) %
+          OWN_COLORS.length
+      ],
+    Icon: OwnIcon,
+  };

@@ -1,4 +1,5 @@
 import type { Extraction } from '../../supabase/functions/scan-receipt/extraction.ts';
+import type { MemoryQuestion } from './categoryMemory.ts';
 import { allocate, formatAmount, parseAmount } from './money.ts';
 
 export type DraftItem = {
@@ -12,6 +13,10 @@ export type DraftItem = {
   amount: string; // as typed; empty while unknown
   categoryId: string; // empty until chosen
   omitted: boolean;
+  scannedCategoryId?: string; // what the scanner chose
+  startCategoryId?: string; // what was shown first; a different choice is a correction
+  question?: MemoryQuestion;
+  forget?: string; // a remembered item the person declined
 };
 
 export type ReceiptDraft = {
@@ -25,6 +30,8 @@ export type ReceiptDraft = {
   total: string;
   note: string;
   items: DraftItem[];
+  placeQuestion?: MemoryQuestion & { categoryId: string };
+  forgetPlace?: string;
 };
 
 export const newItem = (
@@ -106,6 +113,8 @@ export function draftFromScan(id: string, scan: Extraction): ReceiptDraft {
       discount: item.discount,
       amount: show(amounts[index]),
       categoryId: item.category,
+      scannedCategoryId: item.category,
+      startCategoryId: item.category,
     }),
   );
 

@@ -17,12 +17,18 @@ import {
   savePayload,
 } from '../src/lib/receiptDraft.ts';
 import {
-  ALL_CATEGORIES,
-  mainCategory,
-} from '../supabase/functions/scan-receipt/categories.ts';
+  applyMemory,
+  declineItem,
+  declinePlace,
+  itemKey,
+  lessonsFrom,
+  similarity,
+  type Remembered,
+} from '../src/lib/categoryMemory.ts';
+import { BUILT_IN, indexCategories } from '../src/lib/categoryIndex.ts';
 import {
   checkExtraction,
-  EXTRACTION_SCHEMA,
+  buildSchema,
   imageType,
 } from '../supabase/functions/scan-receipt/extraction.ts';
 
@@ -266,8 +272,8 @@ test('the app, scanner and database use the same categories', () => {
     .map((file) => readFileSync(folder + file, 'utf8'))
     .join('\n');
 
-  for (const { id, name, parentId } of ALL_CATEGORIES) {
-    if (parentId) assert.equal(mainCategory(parentId), parentId, id);
+  for (const { id, name, parentId } of BUILT_IN.all) {
+    if (parentId) assert.equal(BUILT_IN.main(parentId), parentId, id);
     assert.ok(
       sql.includes(
         `('${id}', ${parentId ? `'${parentId}'` : 'null'}, '${name}')`,
@@ -278,8 +284,7 @@ test('the app, scanner and database use the same categories', () => {
     );
   }
 
-  const allowed =
-    EXTRACTION_SCHEMA.properties.items.items.properties.category.enum;
+  const allowed = buildSchema().properties.items.items.properties.category.enum;
   assert.ok(allowed.includes('sweets') && allowed.includes('food_delivery'));
   assert.ok(!allowed.includes('adjustment'));
 });
@@ -396,4 +401,192 @@ test('spending opens from a category to groups, places and products', () => {
   for (const { categoryId, spent } of month.categories) {
     assert.equal(spendingDetail(purchases, '2026-12', categoryId).spent, spent);
   }
+});
+
+test('similar product names are recognised, different ones are not', () => {
+  assert.equal(
+    itemKey('KALEV Šokolaad 100g'),
+    itemKey('Kalev šokolaad, 200 g'),
+  );
+  assert.equal(itemKey('Piim 2,5% 1L'), 'piim');
+  assert.equal(itemKey('7up'), '7up');
+  assert.equal(itemKey('100'), '100');
+  assert.ok(
+    similarity(itemKey('Kalev sokolaad'), itemKey('Kalev sokolad')) > 0.7,
+  );
+  assert.ok(similarity(itemKey('Hapukoor'), itemKey('Kohvikoor')) < 0.7);
+  assert.ok(similarity(itemKey('Piim'), itemKey('Piimašokolaad')) < 0.7);
+});
+
+test('a correction is used next time, asked about once, then used silently', () => {
+  const receipt = (title: string) =>
+    scan({ total: '3.00' }, [
+      [title, '1.00', 'dairy_eggs'],
+      ['Leib', '2.00', 'bread'],
+    ]);
+  const move = (
+    draft: ReturnType<typeof receipt>,
+    values: Record<string, unknown>,
+  ) => ({
+    ...draft,
+    items: [{ ...draft.items[0], ...values }, draft.items[1]],
+  });
+  const stored = (draft: ReturnType<typeof receipt>) =>
+    lessonsFrom(draft, BUILT_IN) as Remembered[];
+  const withScan = (title: string, memory: Remembered[]) =>
+    applyMemory(receipt(title), memory, BUILT_IN);
+
+  assert.deepEqual(stored(receipt('Kohuke 40g')), []);
+
+  const first = stored(move(receipt('Kohuke 40g'), { categoryId: 'sweets' }));
+  assert.deepEqual(first, [
+    {
+      kind: 'item',
+      key: 'kohuke',
+      label: 'Kohuke 40g',
+      category_id: 'sweets',
+      always: false,
+    },
+  ]);
+
+  const second = withScan('KOHUKE 38 g', first);
+  assert.equal(second.items[0].categoryId, 'sweets');
+  assert.equal(second.items[0].question?.answer, 'none');
+  assert.equal(second.items[1].categoryId, 'bread');
+  assert.deepEqual(
+    stored(second),
+    [],
+    'an unanswered question changes nothing',
+  );
+
+  const yes = stored(
+    move(second, {
+      question: { ...second.items[0].question, answer: 'always' },
+    }),
+  );
+  assert.equal(yes[0].always, true);
+  const third = withScan('Kohuke', yes);
+  assert.equal(third.items[0].categoryId, 'sweets');
+  assert.equal(third.items[0].question, undefined);
+
+  // Moving it again replaces the earlier agreement.
+  assert.deepEqual(
+    stored(move(third, { categoryId: 'snacks' })).map((l) => [
+      l.category_id,
+      l.always,
+    ]),
+    [['snacks', false]],
+  );
+
+  const no = move(second, declineItem(second.items[0]));
+  assert.equal(no.items[0].categoryId, 'dairy_eggs');
+  assert.deepEqual(
+    stored(no).map((l) => [l.key, l.category_id]),
+    [['kohuke', null]],
+  );
+
+  const similar = withScan('Kohuke vanilje 40g', yes);
+  assert.equal(similar.items[0].categoryId, 'sweets');
+  assert.equal(
+    similar.items[0].question?.exact,
+    false,
+    'a similar item is always asked about',
+  );
+
+  // A removed category is never used.
+  const gone = [{ ...yes[0], category_id: 'own_gone' }];
+  assert.equal(withScan('Kohuke', gone).items[0].categoryId, 'dairy_eggs');
+});
+
+test('moving a whole receipt is remembered for the place, but not for a shop', () => {
+  const meal = scan({ total: '20.50', merchant: 'KEBABOOM OÜ' }, [
+    ['Kebab', '10.00', 'other'],
+    ['Cola', '10.00', 'drinks'],
+    ['Pant', '0.50', 'deposits'],
+  ]);
+  const moveAll = (draft: typeof meal, categoryId: string) => ({
+    ...draft,
+    items: draft.items.map((item) =>
+      item.categoryId === 'deposits' ? item : { ...item, categoryId },
+    ),
+  });
+  const lessons = lessonsFrom(moveAll(meal, 'food_delivery'), BUILT_IN);
+  const kept = lessons.filter((l) => l.category_id) as Remembered[];
+  assert.deepEqual(
+    kept.map((l) => [l.kind, l.key, l.category_id]),
+    [['place', 'kebaboom', 'food_delivery']],
+  );
+
+  const next = applyMemory(
+    scan({ total: '9.00', merchant: 'Kebaboom' }, [
+      ['Burger', '8.50', 'other'],
+      ['Pant', '0.50', 'deposits'],
+    ]),
+    kept,
+    BUILT_IN,
+  );
+  assert.deepEqual(
+    next.items.map((item) => item.categoryId),
+    ['food_delivery', 'deposits'],
+  );
+  assert.equal(next.placeQuestion?.answer, 'none');
+  const declined = { ...next, ...declinePlace(next) };
+  assert.equal(declined.items[0].categoryId, 'other');
+  assert.equal(lessonsFrom(declined, BUILT_IN)[0].category_id, null);
+
+  const always = applyMemory(meal, [{ ...kept[0], always: true }], BUILT_IN);
+  assert.equal(always.placeQuestion, undefined);
+  assert.equal(always.items[1].categoryId, 'food_delivery');
+
+  const sweets = lessonsFrom(moveAll(meal, 'sweets'), BUILT_IN);
+  assert.deepEqual(
+    sweets.map((l) => l.kind),
+    ['item', 'item'],
+  );
+  assert.deepEqual(
+    lessonsFrom({ ...emptyDraft('x'), merchant: 'A' }, BUILT_IN),
+    [],
+  );
+});
+
+test('own categories work next to the built-in ones', () => {
+  const own = indexCategories([
+    { id: 'own_pets', name: 'Pets', parent_id: null, archived: false },
+    {
+      id: 'own_treats',
+      name: 'Treats',
+      parent_id: 'own_pets',
+      archived: false,
+    },
+    { id: 'own_old', name: 'Old', parent_id: 'food', archived: true },
+  ]);
+  assert.equal(own.main('own_treats'), 'own_pets');
+  assert.equal(own.name('own_old'), 'Old', 'old spending keeps its name');
+  assert.ok(!own.children('food').some(({ id }) => id === 'own_old'));
+  assert.deepEqual(
+    own.mains.slice(-4).map(({ id }) => id),
+    ['own_pets', 'other', 'deposits', 'adjustment'],
+  );
+  const month = summarizeMonth(
+    [
+      {
+        kind: 'expense',
+        currency: 'EUR',
+        purchase_date: '2026-12-01',
+        transaction_allocations: [
+          { category_id: 'own_treats', amount_minor: -300 },
+          { category_id: 'own_old', amount_minor: -200 },
+        ],
+      },
+    ],
+    '2026-12',
+    own,
+  );
+  assert.deepEqual(
+    month.categories.map(({ categoryId, spent }) => [categoryId, spent]),
+    [
+      ['own_pets', 300],
+      ['food', 200],
+    ],
+  );
 });

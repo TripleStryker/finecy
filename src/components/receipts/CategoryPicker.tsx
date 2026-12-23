@@ -1,6 +1,9 @@
 import BodyText from '@/components/BodyText';
 import CategoryBadge from '@/components/CategoryBadge';
+import NameSheet from '@/components/NameSheet';
 import Sheet from '@/components/receipts/Sheet';
+import { saveCategory } from '@/lib/receipts';
+import { useCategories } from '@/providers/CategoriesProvider';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useState } from 'react';
 import {
@@ -9,24 +12,38 @@ import {
   StyleSheet,
   useWindowDimensions,
 } from 'react-native';
-import {
-  categoryName,
-  subcategories,
-  TAXONOMY,
-} from '../../../supabase/functions/scan-receipt/categories';
 
 type CategoryPickerProps = { onChoose: (id: string | null) => void };
 
 export default function CategoryPicker({ onChoose }: CategoryPickerProps) {
   const { height } = useWindowDimensions();
+  const { categories, reload } = useCategories();
   const [main, setMain] = useState<string | null>(null);
+  const [creating, setCreating] = useState(false);
 
+  const mainName = main && categories.name(main);
   const options = main
     ? [
-        ...subcategories(main),
-        { id: main, name: `${categoryName(main)}, not sorted` },
+        ...categories.children(main),
+        { id: main, name: `${mainName}, not sorted` },
       ]
-    : TAXONOMY;
+    : categories.mains;
+
+  if (creating) {
+    return (
+      <NameSheet
+        title={mainName ? `New group in ${mainName}` : 'New category'}
+        action="Create and use"
+        onClose={() => setCreating(false)}
+        onSubmit={async (name) => {
+          const id = await saveCategory({ id: null, name, parentId: main });
+
+          await reload();
+          onChoose(id);
+        }}
+      />
+    );
+  }
 
   return (
     <Sheet onClose={() => (main ? setMain(null) : onChoose(null))}>
@@ -37,13 +54,13 @@ export default function CategoryPicker({ onChoose }: CategoryPickerProps) {
           onPress={() => setMain(null)}
         >
           <Ionicons name="chevron-back" size={22} color="white" />
-          <BodyText style={styles.name}>{categoryName(main)}</BodyText>
+          <BodyText style={styles.name}>{mainName}</BodyText>
         </Pressable>
       )}
 
-      <ScrollView key={main} style={{ maxHeight: height * 0.7 }}>
+      <ScrollView key={main} style={{ maxHeight: height * 0.65 }}>
         {options.map(({ id, name }) => {
-          const opens = !main && subcategories(id).length > 0;
+          const opens = !main && categories.children(id).length > 0;
 
           return (
             <Pressable
@@ -60,6 +77,13 @@ export default function CategoryPicker({ onChoose }: CategoryPickerProps) {
           );
         })}
       </ScrollView>
+
+      <Pressable style={styles.row} onPress={() => setCreating(true)}>
+        <Ionicons name="add" size={24} color="#5AA4FE" />
+        <BodyText style={[styles.name, { color: '#5AA4FE' }]}>
+          {mainName ? `New group in ${mainName}` : 'New category'}
+        </BodyText>
+      </Pressable>
     </Sheet>
   );
 }

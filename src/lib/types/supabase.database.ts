@@ -22,6 +22,20 @@ export type Database = {
         Update: never;
         Relationships: [];
       };
+      category_memory: {
+        Row: {
+          always: boolean;
+          category_id: string;
+          key: string;
+          kind: string;
+          label: string;
+          updated_at: string;
+          user_id: string;
+        };
+        Insert: never;
+        Update: never;
+        Relationships: [];
+      };
       receipt_items: {
         Row: {
           amount_minor: number;
@@ -161,7 +175,19 @@ export type Database = {
     Views: {
       [_ in never]: never;
     };
-    Functions: { save_receipt: { Args: { p_receipt: Json }; Returns: Json } };
+    Functions: {
+      save_receipt: { Args: { p_receipt: Json }; Returns: Json };
+      save_category: {
+        Args: {
+          p_id: string | null;
+          p_name: string;
+          p_parent_id: string | null;
+          p_archived: boolean;
+        };
+        Returns: string;
+      };
+      remember_categories: { Args: { p_entries: Json }; Returns: undefined };
+    };
     Enums: {
       [_ in never]: never;
     };

@@ -1,4 +1,4 @@
-import { mainCategory } from '../../supabase/functions/scan-receipt/categories.ts';
+import { BUILT_IN } from './categoryIndex.ts';
 
 export type LedgerEntry = {
   kind: string;
@@ -23,7 +23,11 @@ export function shiftMonth(month: string, by: number) {
 }
 
 /** Totals per main category; subcategories are included in theirs. Spending counts in the month printed on the receipt. Other currencies are left out, not relabelled. */
-export function summarizeMonth(entries: LedgerEntry[], month: string) {
+export function summarizeMonth(
+  entries: LedgerEntry[],
+  month: string,
+  categories = BUILT_IN,
+) {
   const inMonth = entries.filter(
     (entry) =>
       entry.kind !== 'income' && monthOf(entry.purchase_date) === month,
@@ -33,7 +37,7 @@ export function summarizeMonth(entries: LedgerEntry[], month: string) {
 
   for (const entry of euro) {
     for (const part of entry.transaction_allocations) {
-      const categoryId = mainCategory(part.category_id);
+      const categoryId = categories.main(part.category_id);
       const current = totals.get(categoryId) ?? {
         categoryId,
         spent: 0,
@@ -54,11 +58,11 @@ export function summarizeMonth(entries: LedgerEntry[], month: string) {
     }
   }
 
-  const categories = [...totals.values()].sort((a, b) => b.spent - a.spent);
+  const rows = [...totals.values()].sort((a, b) => b.spent - a.spent);
 
   return {
-    categories,
-    spent: categories.reduce((sum, category) => sum + category.spent, 0),
+    categories: rows,
+    spent: rows.reduce((sum, category) => sum + category.spent, 0),
     otherCurrencies: inMonth.length - euro.length,
   };
 }

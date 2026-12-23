@@ -1,5 +1,7 @@
 import { FunctionsHttpError } from '@supabase/supabase-js';
 import type { Extraction } from '../../supabase/functions/scan-receipt/extraction';
+import type { OwnCategory } from './categoryIndex';
+import type { Lesson, Remembered } from './categoryMemory';
 import { formatAmount } from './money';
 import { newItem, type ReceiptDraft, type savePayload } from './receiptDraft';
 import { storage } from './storage';
@@ -21,6 +23,10 @@ const MESSAGES: Record<string, string> = {
     'This receipt was changed somewhere else. Open it again to see the latest version.',
   total_mismatch: 'The items do not add up to the total.',
   date_out_of_range: 'Check the purchase date.',
+  category_not_allowed: 'That category was removed. Please choose another one.',
+  name_taken: 'You already have a category with this name.',
+  bad_name: 'Enter a name of up to 40 characters.',
+  too_many_categories: 'You have reached the limit of 200 categories.',
 };
 
 const messageFor = (code: string, fallback: string) =>
@@ -145,6 +151,7 @@ export async function loadReceipt(id: string): Promise<ReceiptDraft> {
           item.discount_minor === null ? null : show(item.discount_minor),
         amount: show(item.amount_minor),
         categoryId: item.category_id,
+        startCategoryId: item.category_id,
         omitted: item.omitted,
       }),
     ),
@@ -166,4 +173,70 @@ export async function receiptPhotoUrl(scanId: string) {
     .createSignedUrl(scan.image_path, 3600);
 
   return data?.signedUrl ?? null;
+}
+
+export async function listOwnCategories(): Promise<OwnCategory[]> {
+  const { data, error } = await supabase
+    .from('categories')
+    .select('id, name, parent_id, archived')
+    .not('user_id', 'is', null)
+    .order('created_at');
+
+  if (error) throw error;
+
+  return data;
+}
+
+/** Creates a category without an id, or renames or removes the one with that id. */
+export async function saveCategory(category: {
+  id: string | null;
+  name: string;
+  parentId?: string | null;
+  archived?: boolean;
+}) {
+  const { data, error } = await supabase.rpc('save_category', {
+    p_id: category.id,
+    p_name: category.name,
+    p_parent_id: category.parentId ?? null,
+    p_archived: category.archived ?? false,
+  });
+
+  if (error) {
+    throw new Error(
+      messageFor(error.message, 'Check your connection and try again.'),
+    );
+  }
+
+  return data;
+}
+
+const PAGE = 1000; // the most rows one request returns
+
+export async function loadMemory(): Promise<Remembered[]> {
+  const memory: Remembered[] = [];
+
+  for (;;) {
+    const { data, error } = await supabase
+      .from('category_memory')
+      .select('kind, key, label, category_id, always')
+      .order('kind')
+      .order('key')
+      .range(memory.length, memory.length + PAGE - 1);
+
+    if (error) throw error;
+
+    memory.push(...data);
+
+    if (data.length < PAGE) return memory;
+  }
+}
+
+export async function remember(lessons: Lesson[]) {
+  if (lessons.length === 0) return;
+
+  const { error } = await supabase.rpc('remember_categories', {
+    p_entries: lessons,
+  });
+
+  if (error) throw error;
 }
