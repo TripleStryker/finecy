@@ -23,6 +23,8 @@ import {
   shiftMonth,
   summarizeMonth,
 } from '@/lib/monthSummary';
+import { priceChangesIn, type PriceHistory } from '@/lib/prices';
+import { loadPrices } from '@/lib/priceStore';
 import { savingHint } from '@/lib/savingHint';
 import { useAuth } from '@/providers/AuthProvider';
 import { useCategories } from '@/providers/CategoriesProvider';
@@ -39,12 +41,14 @@ export default function HomePage() {
   const theme = useTheme();
   const styles = useStyles();
   const { session } = useAuth();
+  const userId = session?.user.id ?? '';
   const { categories } = useCategories();
 
   const [month, setMonth] = useState(() => monthOf(toCalendarDate(new Date())));
   const [entries, setEntries] = useState<HomeEntry[] | null>(null);
   const [budgets, setBudgets] = useState<Budgets>(new Map());
   const [bills, setBills] = useState<Bill[]>([]);
+  const [prices, setPrices] = useState<PriceHistory>(new Map());
   const [version, setVersion] = useState(0); // goes up when a budget changes
   const [choosing, setChoosing] = useState(false);
   const [budgetFor, setBudgetFor] = useState<string | null>(null);
@@ -69,11 +73,17 @@ export default function HomePage() {
         })
         .catch(() => current && setFailed(true));
 
+      // The page is useful without it, so a failure is not mentioned.
+      loadPrices(userId).then(
+        (history) => current && setPrices(history),
+        () => undefined,
+      );
+
       return () => {
         current = false;
       };
       // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [month, version]),
+    }, [month, userId, version]),
   );
 
   if (session && !hasSeenWelcome(session.user.id)) {
@@ -93,6 +103,7 @@ export default function HomePage() {
     .filter((entry) => monthOf(entry.purchase_date) === month && entry.receipts)
     .slice(0, 3);
 
+  const priceChanges = priceChangesIn(prices, month).length;
   const income = entries && incomeIn(entries, month);
   const isThisMonth = month === monthOf(toCalendarDate(new Date()));
   const categoryBudgets = [...budgets].flatMap(([id, budget]) =>
@@ -254,6 +265,27 @@ export default function HomePage() {
               {categories.name(hint.categoryId)}:{' '}
               {formatMoney(hint.spent, 'EUR')} in {formatMonth(month)}. See what
               you bought.
+            </BodyText>
+          </View>
+          <Ionicons name="chevron-forward" size={18} color={theme.muted} />
+        </Pressable>
+      )}
+
+      {priceChanges > 0 && (
+        <Pressable
+          style={({ pressed }) => [styles.saving, pressed && { opacity: 0.8 }]}
+          accessibilityRole="button"
+          onPress={() =>
+            router.push({ pathname: '/prices', params: { month } })
+          }
+        >
+          <View style={{ flex: 1, gap: 3 }}>
+            <BodyText style={styles.savingTitle}>Price changes</BodyText>
+            <BodyText style={styles.savingText}>
+              {priceChanges === 1
+                ? '1 product costs'
+                : `${priceChanges} products cost`}{' '}
+              more or less than last time in the same shop.
             </BodyText>
           </View>
           <Ionicons name="chevron-forward" size={18} color={theme.muted} />

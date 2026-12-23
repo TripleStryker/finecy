@@ -11,12 +11,15 @@ import { Pressable, TextInput, View } from 'react-native';
 
 type ItemRowProps = {
   item: DraftItem;
+  /** How its price differs from last time. */
+  priceNote?: string | null;
   onChange: (values: Partial<DraftItem>) => void;
   onChooseCategory: () => void;
 };
 
 export default function ItemRow({
   item,
+  priceNote,
   onChange,
   onChooseCategory,
 }: ItemRowProps) {
@@ -106,6 +109,8 @@ export default function ItemRow({
         </Pressable>
       </View>
 
+      {!!priceNote && <BodyText style={styles.price}>{priceNote}</BodyText>}
+
       {item.question?.answer === 'none' && !item.omitted && (
         <MemoryPrompt
           text={
@@ -150,5 +155,6 @@ const useStyles = themed((theme) => ({
   amount: { width: 72, textAlign: 'right', fontFamily: Fonts.Inter600 },
   missing: { color: theme.active, fontFamily: Fonts.Inter600 },
   omitted: { color: theme.muted, textDecorationLine: 'line-through' },
+  price: { color: theme.active, fontSize: 14, marginLeft: 54 },
   details: { color: theme.muted, fontSize: 14 },
 }));

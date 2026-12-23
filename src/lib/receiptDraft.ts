@@ -96,6 +96,7 @@ export function draftFromScan(id: string, scan: Extraction): ReceiptDraft {
   const discount = Math.abs(read(scan.receipt_discount) ?? 0);
   const rounding = read(scan.cash_rounding) ?? 0;
   let addRounding = false;
+  let shared: number[] = []; // each item's part of a discount on the whole receipt
 
   if (total !== null && amounts.every((amount) => amount !== null)) {
     const missing = total - sum(amounts as number[]);
@@ -116,6 +117,7 @@ export function draftFromScan(id: string, scan: Extraction): ReceiptDraft {
       if (canShare && explains(addRounding ? rounding - discount : -discount)) {
         const parts = allocate(discount, shares);
 
+        shared = parts;
         amounts = amounts.map((amount, index) => (amount ?? 0) - parts[index]);
       }
     }
@@ -128,7 +130,10 @@ export function draftFromScan(id: string, scan: Extraction): ReceiptDraft {
       quantity: item.quantity,
       unit: item.unit,
       unitPrice: item.unit_price,
-      discount: item.discount,
+      // Kept with the item, so its normal price can still be told from what was paid.
+      discount: shared[index]
+        ? show(Math.abs(read(item.discount) ?? 0) + shared[index])
+        : item.discount,
       amount: show(amounts[index]),
       categoryId: item.category,
       scannedCategoryId: item.category,

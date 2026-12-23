@@ -8,9 +8,17 @@ import MemoryPrompt from '@/components/receipts/MemoryPrompt';
 import Fonts from '@/constants/Fonts';
 import { themed, useTheme } from '@/constants/theme';
 import { sayDone } from '@/helpers/notify';
+import { describeChange } from '@/helpers/priceText';
+import {
+  changeOf,
+  pricedItem,
+  pricesOn,
+  type PriceHistory,
+} from '@/lib/prices';
+import { loadPrices } from '@/lib/priceStore';
 import { formatDate } from '@/helpers/dates';
 import { declinePlace, lessonsFrom } from '@/lib/categoryMemory';
-import { formatAmount, formatMoney } from '@/lib/money';
+import { formatAmount, formatMoney, parseAmount } from '@/lib/money';
 import {
   newItem,
   reviewDraft,
@@ -69,6 +77,7 @@ export default function ReceiptPage() {
   const [working, setWorking] = useState('');
   const [photoUrl, setPhotoUrl] = useState<string | null>(null);
   const [choosingDate, setChoosingDate] = useState(false);
+  const [prices, setPrices] = useState<PriceHistory>(new Map());
   const [categoryFor, setCategoryFor] = useState<string | null>(null);
 
   useEffect(() => {
@@ -92,6 +101,11 @@ export default function ReceiptPage() {
         goBack();
       });
   }, [id, isDraft, userId]);
+
+  // The receipt is useful without this, so a failure is not mentioned.
+  useEffect(() => {
+    loadPrices(userId).then(setPrices, () => undefined);
+  }, [userId]);
 
   if (!draft) return <Loader text="Opening receipt" />;
 
@@ -119,6 +133,25 @@ export default function ReceiptPage() {
   const payload = savePayload(draft);
   const difference = review.difference ?? 0;
   const show = (minor: number) => formatMoney(minor, draft.currency || 'EUR');
+
+  const priceNote = (item: DraftItem) => {
+    const amount = parseAmount(item.amount, draft.currency);
+
+    if (!draft.date || !amount) return null;
+
+    const [now] = pricesOn(
+      {
+        currency: draft.currency,
+        purchase_date: draft.date,
+        merchant: draft.merchant,
+      },
+      id,
+      [pricedItem(item, amount, draft.currency)],
+    );
+    const change = now && changeOf(now, prices);
+
+    return change && describeChange(change);
+  };
 
   const discard = async () => {
     setWorking('Removing');
@@ -387,6 +420,7 @@ export default function ReceiptPage() {
           <ItemRow
             key={item.key}
             item={item}
+            priceNote={priceNote(item)}
             onChange={(values) => updateItem(item.key, values)}
             onChooseCategory={() => setCategoryFor(item.key)}
           />

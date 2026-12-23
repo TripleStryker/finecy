@@ -4,6 +4,7 @@ import type { OwnCategory } from './categoryIndex';
 import type { Lesson, Remembered } from './categoryMemory';
 import { formatAmount } from './money';
 import { newItem, type ReceiptDraft, type savePayload } from './receiptDraft';
+import { forgetPrices } from './priceStore';
 import { placeKey } from './spending';
 import { storage } from './storage';
 import { supabase } from './supabase';
@@ -80,6 +81,8 @@ export async function saveReceipt(
   payload: NonNullable<ReturnType<typeof savePayload>>,
 ) {
   const { error } = await supabase.rpc('save_receipt', { p_receipt: payload });
+
+  forgetPrices();
 
   if (error) {
     throw new Error(
