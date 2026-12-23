@@ -118,12 +118,16 @@ export default function OverviewPage() {
           </>
         }
         renderSectionHeader={({ section: { title } }) => (
-          <BodyText style={styles.section}>
+          <BodyText style={[styles.section, order === 'shop' && styles.shop]}>
             {order === 'shop' ? title : formatDay(title)}
           </BodyText>
         )}
         renderItem={({ item: { id, transactions: entry } }) => (
-          <ReceiptLine id={id} entry={entry} showDate={order === 'shop'} />
+          <ReceiptLine
+            id={id}
+            entry={entry}
+            under={order === 'shop' ? 'shop' : 'day'}
+          />
         )}
       />
 
@@ -173,4 +177,5 @@ const useStyles = themed((theme) => ({
   },
   chipText: { fontSize: 15, fontFamily: Fonts.Inter600, flexShrink: 1 },
   section: { color: theme.muted, fontSize: 15, marginTop: 24 },
+  shop: { color: theme.text, fontSize: 17, fontFamily: Fonts.Inter600 },
 }));

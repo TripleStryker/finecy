@@ -8,8 +8,8 @@ import { Pressable, View } from 'react-native';
 
 type ReceiptLineProps = {
   id: string;
-  /** Off when the list already says which day it is. */
-  showDate?: boolean;
+  /** What the heading above already says, so the line does not repeat it. */
+  under?: 'day' | 'shop';
   entry: {
     merchant: string;
     purchase_date: string;
@@ -19,12 +19,9 @@ type ReceiptLineProps = {
 };
 
 /** A saved receipt in a list. Tapping it opens the receipt. */
-export default function ReceiptLine({
-  id,
-  entry,
-  showDate = true,
-}: ReceiptLineProps) {
+export default function ReceiptLine({ id, entry, under }: ReceiptLineProps) {
   const styles = useStyles();
+  const date = formatDate(entry.purchase_date);
 
   return (
     <Pressable
@@ -33,14 +30,13 @@ export default function ReceiptLine({
       onPress={() => router.push(`/receipts/${id}`)}
     >
       <View style={{ flex: 1 }}>
-        <BodyText style={styles.store} numberOfLines={1}>
-          {entry.merchant}
+        <BodyText
+          style={under === 'shop' ? styles.day : styles.store}
+          numberOfLines={1}
+        >
+          {under === 'shop' ? date : entry.merchant}
         </BodyText>
-        {showDate && (
-          <BodyText style={styles.date}>
-            {formatDate(entry.purchase_date)}
-          </BodyText>
-        )}
+        {!under && <BodyText style={styles.date}>{date}</BodyText>}
       </View>
 
       <BodyText style={styles.store}>
@@ -60,5 +56,6 @@ const useStyles = themed((theme) => ({
     borderBottomColor: theme.line,
   },
   store: { fontSize: 17, fontFamily: Fonts.Inter600 },
+  day: { fontSize: 17 },
   date: { color: theme.muted, marginTop: 3 },
 }));
