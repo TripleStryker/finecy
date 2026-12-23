@@ -11,7 +11,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   version: '0.1.0',
   orientation: 'portrait',
   icon: './assets/images/expo/icon.png',
-  userInterfaceStyle: 'dark',
+  userInterfaceStyle: 'automatic',
   newArchEnabled: true,
   assetBundlePatterns: ['**/*'],
   platforms: ['ios', 'android'],
@@ -60,7 +60,9 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
       {
         fonts: [
           'node_modules/@expo-google-fonts/inter/Inter_400Regular.ttf',
+          'node_modules/@expo-google-fonts/inter/Inter_600SemiBold.ttf',
           'node_modules/@expo-google-fonts/inter/Inter_700Bold.ttf',
+          'node_modules/@expo-google-fonts/source-serif-4/SourceSerif4_400Regular.ttf',
         ],
       },
     ],

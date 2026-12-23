@@ -1,9 +1,14 @@
+import AmountCard from '@/components/AmountCard';
 import BodyText from '@/components/BodyText';
+import Button from '@/components/Button';
 import CategoryBadge from '@/components/CategoryBadge';
-import HeadlineText from '@/components/HeadlineText';
+import ReceiptLine from '@/components/ReceiptLine';
 import SpendingLine from '@/components/SpendingLine';
+import Wordmark from '@/components/Wordmark';
 import Fonts from '@/constants/Fonts';
+import { themed, useTheme } from '@/constants/theme';
 import { formatMonth, toCalendarDate } from '@/helpers/dates';
+import { hasSeenWelcome } from '@/helpers/welcome';
 import { formatMoney } from '@/lib/money';
 import {
   monthOf,
@@ -11,20 +16,31 @@ import {
   summarizeMonth,
   type LedgerEntry,
 } from '@/lib/monthSummary';
+import { savingHint } from '@/lib/savingHint';
 import { supabase } from '@/lib/supabase';
+import { useAuth } from '@/providers/AuthProvider';
 import { useCategories } from '@/providers/CategoriesProvider';
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { router, useFocusEffect } from 'expo-router';
+import { Redirect, router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Pressable, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-export default function DashboardPage() {
+type HomeEntry = LedgerEntry & {
+  merchant: string;
+  amount_minor: number;
+  receipts: { id: string } | null;
+};
+
+export default function HomePage() {
   const insets = useSafeAreaInsets();
+  const theme = useTheme();
+  const styles = useStyles();
+  const { session } = useAuth();
   const { categories } = useCategories();
 
   const [month, setMonth] = useState(() => monthOf(toCalendarDate(new Date())));
-  const [entries, setEntries] = useState<LedgerEntry[] | null>(null);
+  const [entries, setEntries] = useState<HomeEntry[] | null>(null);
   const [failed, setFailed] = useState(false);
 
   useFocusEffect(
@@ -34,10 +50,11 @@ export default function DashboardPage() {
       supabase
         .from('transactions')
         .select(
-          'kind, currency, purchase_date, transaction_allocations(category_id, amount_minor)',
+          'kind, currency, purchase_date, merchant, amount_minor, receipts(id), transaction_allocations(category_id, amount_minor)',
         )
-        .gte('purchase_date', `${month}-01`)
+        .gte('purchase_date', `${shiftMonth(month, -1)}-01`)
         .lt('purchase_date', `${shiftMonth(month, 1)}-01`)
+        .order('purchase_date', { ascending: false })
         .then(({ data, error }) => {
           if (!current) return;
 
@@ -51,19 +68,39 @@ export default function DashboardPage() {
     }, [month]),
   );
 
+  if (session && !hasSeenWelcome(session.user.id)) {
+    return <Redirect href="/welcome" />;
+  }
+
   const changeMonth = (by: number) => {
     setEntries(null);
     setMonth(shiftMonth(month, by));
   };
 
   const summary = entries && summarizeMonth(entries, month, categories);
+  const before =
+    entries && summarizeMonth(entries, shiftMonth(month, -1), categories);
+  const hint = entries && savingHint(entries, month, categories);
+  const recent = (entries ?? [])
+    .filter((entry) => monthOf(entry.purchase_date) === month && entry.receipts)
+    .slice(0, 3);
+
+  const openCategory = (category: string) =>
+    router.push({ pathname: '/spending', params: { month, category } });
 
   return (
     <ScrollView
-      style={{ backgroundColor: 'white' }}
-      contentContainerStyle={{ padding: 20, paddingTop: insets.top + 20 }}
+      style={{ backgroundColor: theme.background }}
+      contentContainerStyle={{
+        padding: 22,
+        paddingTop: insets.top + 18,
+        paddingBottom: 32,
+      }}
     >
-      <HeadlineText>Dashboard</HeadlineText>
+      <Wordmark />
+      <BodyText style={styles.tagline}>
+        Your money, thoughtfully managed.
+      </BodyText>
 
       <View style={styles.months}>
         <Pressable
@@ -71,7 +108,7 @@ export default function DashboardPage() {
           accessibilityLabel="Previous month"
           onPress={() => changeMonth(-1)}
         >
-          <Ionicons name="chevron-back" size={24} color="#1B2128" />
+          <Ionicons name="chevron-back" size={22} color={theme.text} />
         </Pressable>
 
         <BodyText style={styles.month}>{formatMonth(month)}</BodyText>
@@ -81,14 +118,22 @@ export default function DashboardPage() {
           accessibilityLabel="Next month"
           onPress={() => changeMonth(1)}
         >
-          <Ionicons name="chevron-forward" size={24} color="#1B2128" />
+          <Ionicons name="chevron-forward" size={22} color={theme.text} />
         </Pressable>
       </View>
 
-      <BodyText style={styles.label}>Spent</BodyText>
-      <BodyText style={styles.total}>
-        {summary ? formatMoney(summary.spent, 'EUR') : ' '}
-      </BodyText>
+      <AmountCard
+        month={month}
+        spent={summary && summary.spent}
+        before={before && before.spent}
+      />
+
+      <Button
+        text="Scan a receipt"
+        icon="scan"
+        style={{ marginTop: 14 }}
+        onPress={() => router.push('/scanInvoice')}
+      />
 
       {failed && (
         <BodyText style={styles.hint}>
@@ -99,8 +144,31 @@ export default function DashboardPage() {
 
       {summary?.categories.length === 0 && (
         <BodyText style={styles.hint}>
-          No spending in euros this month. Scan a receipt to get started.
+          No spending in euros in {formatMonth(month)}. Scan a receipt and you
+          will see here where the money went.
         </BodyText>
+      )}
+
+      {hint && (
+        <Pressable
+          style={({ pressed }) => [styles.saving, pressed && { opacity: 0.8 }]}
+          accessibilityRole="button"
+          onPress={() => openCategory(hint.categoryId)}
+        >
+          <View style={{ flex: 1, gap: 3 }}>
+            <BodyText style={styles.savingTitle}>Where you could save</BodyText>
+            <BodyText style={styles.savingText}>
+              {categories.name(hint.categoryId)}:{' '}
+              {formatMoney(hint.spent, 'EUR')} in {formatMonth(month)}. See what
+              you bought.
+            </BodyText>
+          </View>
+          <Ionicons name="chevron-forward" size={18} color={theme.muted} />
+        </Pressable>
+      )}
+
+      {!!summary?.categories.length && (
+        <BodyText style={styles.section}>Where it went</BodyText>
       )}
 
       {summary?.categories.map((category) => (
@@ -109,13 +177,9 @@ export default function DashboardPage() {
           icon={<CategoryBadge id={category.categoryId} />}
           label={categories.name(category.categoryId)}
           spent={category.spent}
+          share={summary.spent > 0 ? category.spent / summary.spent : undefined}
           refunds={category.refunds}
-          onPress={() =>
-            router.push({
-              pathname: '/spending',
-              params: { month, category: category.categoryId },
-            })
-          }
+          onPress={() => openCategory(category.categoryId)}
         />
       ))}
 
@@ -126,20 +190,55 @@ export default function DashboardPage() {
           currency.
         </BodyText>
       )}
+
+      {recent.length > 0 && (
+        <BodyText style={styles.section}>Recent receipts</BodyText>
+      )}
+
+      {recent.map(
+        (entry) =>
+          entry.receipts && (
+            <ReceiptLine
+              key={entry.receipts.id}
+              id={entry.receipts.id}
+              entry={entry}
+            />
+          ),
+      )}
     </ScrollView>
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themed((theme) => ({
+  tagline: { color: theme.muted, fontSize: 16, marginTop: 4 },
   months: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginVertical: 16,
+    marginTop: 14,
+    marginBottom: 8,
+    marginHorizontal: -10,
   },
-  arrow: { padding: 10 },
-  month: { fontSize: 18, fontFamily: Fonts.Inter700 },
-  label: { color: '#666F76', fontSize: 16 },
-  total: { fontSize: 36, fontFamily: Fonts.Inter700, marginBottom: 24 },
-  hint: { color: '#666F76', fontSize: 15, marginTop: 8 },
-});
+  arrow: { padding: 11 },
+  month: { fontSize: 17, fontFamily: Fonts.Inter600 },
+  hint: { color: theme.muted, fontSize: 15, lineHeight: 22, marginTop: 14 },
+  saving: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    marginTop: 14,
+    padding: 16,
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: theme.line,
+    backgroundColor: theme.surface,
+  },
+  savingTitle: { fontSize: 15, fontFamily: Fonts.Inter600 },
+  savingText: { fontSize: 15, lineHeight: 21, color: theme.muted },
+  section: {
+    fontSize: 19,
+    fontFamily: Fonts.Inter600,
+    marginTop: 28,
+    marginBottom: 4,
+  },
+}));

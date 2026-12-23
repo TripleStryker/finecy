@@ -1,15 +1,19 @@
+import Bar from '@/components/Bar';
 import BodyText from '@/components/BodyText';
 import Fonts from '@/constants/Fonts';
+import { themed, useTheme } from '@/constants/theme';
 import { formatDate } from '@/helpers/dates';
 import { formatMoney } from '@/lib/money';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import type { ReactNode } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, View } from 'react-native';
 
 type SpendingLineProps = {
   label: string;
   details?: string;
   spent: number;
+  /** Its part of the page's total, from 0 to 1. Draws a bar. */
+  share?: number;
   refunds?: { amount: number; date: string }[];
   icon?: ReactNode;
   onPress?: () => void;
@@ -28,13 +32,20 @@ export default function SpendingLine({
   label,
   details,
   spent,
+  share,
   refunds = [],
   icon,
   onPress,
 }: SpendingLineProps) {
+  const theme = useTheme();
+  const styles = useStyles();
+
   return (
     <Pressable
-      style={{ paddingVertical: 8 }}
+      style={({ pressed }) => [
+        { paddingVertical: 11 },
+        pressed && { opacity: 0.6 },
+      ]}
       disabled={!onPress}
       accessibilityRole={onPress ? 'button' : undefined}
       onPress={onPress}
@@ -42,15 +53,25 @@ export default function SpendingLine({
       <View style={styles.row}>
         {icon}
 
-        <View style={{ flex: 1 }}>
-          <BodyText style={{ fontSize: 18 }}>{label}</BodyText>
-          {details && <BodyText style={styles.hint}>{details}</BodyText>}
+        <View style={{ flex: 1, gap: 8 }}>
+          <View style={styles.row}>
+            <View style={{ flex: 1 }}>
+              <BodyText style={{ fontSize: 17 }}>{label}</BodyText>
+              {details && <BodyText style={styles.hint}>{details}</BodyText>}
+            </View>
+
+            <BodyText style={styles.amount}>
+              {formatMoney(spent, 'EUR')}
+            </BodyText>
+          </View>
+
+          {share !== undefined && share > 0 && (
+            <Bar share={share} color={theme.active} track={theme.track} />
+          )}
         </View>
 
-        <BodyText style={styles.amount}>{formatMoney(spent, 'EUR')}</BodyText>
-
         {onPress && (
-          <Ionicons name="chevron-forward" size={18} color="#9BA2AA" />
+          <Ionicons name="chevron-forward" size={18} color={theme.muted} />
         )}
       </View>
 
@@ -63,8 +84,8 @@ export default function SpendingLine({
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themed((theme) => ({
   row: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  amount: { fontSize: 18, fontFamily: Fonts.Inter700 },
-  hint: { color: '#666F76', fontSize: 14 },
-});
+  amount: { fontSize: 17, fontFamily: Fonts.Inter600 },
+  hint: { color: theme.muted, fontSize: 14, marginTop: 2 },
+}));

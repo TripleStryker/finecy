@@ -2,20 +2,18 @@ import BodyText from '@/components/BodyText';
 import CategoryBadge from '@/components/CategoryBadge';
 import NameSheet from '@/components/NameSheet';
 import Sheet from '@/components/receipts/Sheet';
+import { themed, useTheme } from '@/constants/theme';
 import { saveCategory } from '@/lib/receipts';
 import { useCategories } from '@/providers/CategoriesProvider';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useState } from 'react';
-import {
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  useWindowDimensions,
-} from 'react-native';
+import { Pressable, ScrollView, useWindowDimensions } from 'react-native';
 
 type CategoryPickerProps = { onChoose: (id: string | null) => void };
 
 export default function CategoryPicker({ onChoose }: CategoryPickerProps) {
+  const theme = useTheme();
+  const styles = useStyles();
   const { height } = useWindowDimensions();
   const { categories, reload } = useCategories();
   const [main, setMain] = useState<string | null>(null);
@@ -53,7 +51,7 @@ export default function CategoryPicker({ onChoose }: CategoryPickerProps) {
           accessibilityLabel="All categories"
           onPress={() => setMain(null)}
         >
-          <Ionicons name="chevron-back" size={22} color="white" />
+          <Ionicons name="chevron-back" size={22} color={theme.text} />
           <BodyText style={styles.name}>{mainName}</BodyText>
         </Pressable>
       )}
@@ -71,7 +69,11 @@ export default function CategoryPicker({ onChoose }: CategoryPickerProps) {
               <CategoryBadge id={id} />
               <BodyText style={styles.name}>{name}</BodyText>
               {opens && (
-                <Ionicons name="chevron-forward" size={18} color="#9BA2AA" />
+                <Ionicons
+                  name="chevron-forward"
+                  size={18}
+                  color={theme.muted}
+                />
               )}
             </Pressable>
           );
@@ -79,8 +81,8 @@ export default function CategoryPicker({ onChoose }: CategoryPickerProps) {
       </ScrollView>
 
       <Pressable style={styles.row} onPress={() => setCreating(true)}>
-        <Ionicons name="add" size={24} color="#5AA4FE" />
-        <BodyText style={[styles.name, { color: '#5AA4FE' }]}>
+        <Ionicons name="add" size={24} color={theme.active} />
+        <BodyText style={[styles.name, { color: theme.active }]}>
           {mainName ? `New group in ${mainName}` : 'New category'}
         </BodyText>
       </Pressable>
@@ -88,12 +90,12 @@ export default function CategoryPicker({ onChoose }: CategoryPickerProps) {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themed((theme) => ({
   row: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 14,
     paddingVertical: 8,
   },
-  name: { color: 'white', fontSize: 17, flex: 1 },
-});
+  name: { fontSize: 17, flex: 1 },
+}));

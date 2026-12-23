@@ -1,15 +1,29 @@
-import { categoryLook } from '@/constants/categories';
+import { categoryIcon } from '@/constants/categories';
+import { useTheme } from '@/constants/theme';
 import { useCategories } from '@/providers/CategoriesProvider';
-import IconSize from '@/svg/enums/IconSize';
+import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { View } from 'react-native';
 
 export default function CategoryBadge({ id }: { id: string }) {
   const { categories } = useCategories();
-  const { color, Icon } = categoryLook(categories.main(id));
+  const { badge, onBadge } = useTheme();
 
   return (
-    <View style={{ backgroundColor: color, padding: 10, borderRadius: 100 }}>
-      <Icon size={IconSize.MD} color="white" />
+    <View
+      style={{
+        width: 44,
+        height: 44,
+        borderRadius: 22,
+        alignItems: 'center',
+        justifyContent: 'center',
+        backgroundColor: badge,
+      }}
+    >
+      <MaterialCommunityIcons
+        name={categoryIcon(id, categories.main(id))}
+        size={22}
+        color={onBadge}
+      />
     </View>
   );
 }

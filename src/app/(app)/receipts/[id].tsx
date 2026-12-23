@@ -6,6 +6,7 @@ import DatePicker from '@/components/receipts/DatePicker';
 import ItemRow from '@/components/receipts/ItemRow';
 import MemoryPrompt from '@/components/receipts/MemoryPrompt';
 import Fonts from '@/constants/Fonts';
+import { themed, useTheme } from '@/constants/theme';
 import { formatDate } from '@/helpers/dates';
 import { declinePlace, lessonsFrom } from '@/lib/categoryMemory';
 import { formatAmount, formatMoney } from '@/lib/money';
@@ -29,8 +30,7 @@ import {
 } from '@/lib/receipts';
 import { useAuth } from '@/providers/AuthProvider';
 import { useCategories } from '@/providers/CategoriesProvider';
-import IconSize from '@/svg/enums/IconSize';
-import CloseIcon from '@/svg/icons/CloseIcon';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { Image } from 'expo-image';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
@@ -40,7 +40,6 @@ import {
   Platform,
   Pressable,
   ScrollView,
-  StyleSheet,
   TextInput,
   View,
 } from 'react-native';
@@ -52,6 +51,8 @@ const goBack = () =>
 
 export default function ReceiptPage() {
   const insets = useSafeAreaInsets();
+  const theme = useTheme();
+  const styles = useStyles();
   const { session } = useAuth();
   const { categories } = useCategories();
   const userId = session?.user.id ?? '';
@@ -186,7 +187,11 @@ export default function ReceiptPage() {
 
   return (
     <KeyboardAvoidingView
-      style={{ flex: 1, backgroundColor: '#1B2128', paddingTop: insets.top }}
+      style={{
+        flex: 1,
+        backgroundColor: theme.background,
+        paddingTop: insets.top,
+      }}
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}
     >
       <View style={styles.header}>
@@ -195,20 +200,14 @@ export default function ReceiptPage() {
           accessibilityLabel="Close"
           onPress={close}
         >
-          <CloseIcon size={IconSize.MD} />
+          <Ionicons name="close" size={26} color={theme.text} />
         </Pressable>
 
         <BodyText style={styles.title}>
           {isDraft ? 'Check your receipt' : 'Receipt'}
         </BodyText>
 
-        <Pressable
-          style={[styles.save, !payload && { opacity: 0.4 }]}
-          disabled={!payload || saving}
-          onPress={() => save()}
-        >
-          <BodyText style={{ fontFamily: Fonts.Inter700 }}>Save</BodyText>
-        </Pressable>
+        <View style={{ width: 42 }} />
       </View>
 
       <ScrollView
@@ -216,7 +215,7 @@ export default function ReceiptPage() {
         contentContainerStyle={{
           padding: 16,
           gap: 12,
-          paddingBottom: insets.bottom + 32,
+          paddingBottom: 28,
         }}
       >
         {draft.scanId && (
@@ -285,7 +284,46 @@ export default function ReceiptPage() {
           </View>
         </View>
 
-        <BodyText style={[styles.label, { marginTop: 8 }]}>Items</BodyText>
+        <View style={styles.summary}>
+          {review.problems.map((problem) => (
+            <BodyText key={problem} style={styles.problem}>
+              {problem}
+            </BodyText>
+          ))}
+
+          {review.itemsTotal !== null && (
+            <BodyText style={styles.sum}>
+              Items add up to {show(review.itemsTotal)}
+            </BodyText>
+          )}
+
+          {difference !== 0 && (
+            <>
+              <BodyText style={styles.problem}>
+                {difference > 0
+                  ? `The items are ${show(difference)} less than the total. Check for a missing item or a wrong amount.`
+                  : `The items are ${show(-difference)} more than the total. Check for a missed discount or a wrong amount.`}
+              </BodyText>
+
+              <Button
+                text="Add as an adjustment"
+                kind="outline"
+                onPress={() =>
+                  addItem({
+                    title: 'Adjustment',
+                    categoryId: 'adjustment',
+                    amount: formatAmount(difference, draft.currency),
+                  })
+                }
+              />
+            </>
+          )}
+        </View>
+
+        <BodyText style={styles.section}>Items</BodyText>
+        <BodyText style={styles.label}>
+          Tap an icon to change where an item belongs.
+        </BodyText>
 
         {draft.placeQuestion && (
           <View style={styles.summary}>
@@ -323,43 +361,6 @@ export default function ReceiptPage() {
           <BodyText style={styles.link}>Add an item</BodyText>
         </Pressable>
 
-        <View style={styles.summary}>
-          {review.problems.map((problem) => (
-            <BodyText key={problem} style={styles.problem}>
-              {problem}
-            </BodyText>
-          ))}
-
-          {review.itemsTotal !== null && (
-            <BodyText style={styles.value}>
-              Items add up to {show(review.itemsTotal)}
-            </BodyText>
-          )}
-
-          {difference !== 0 && (
-            <>
-              <BodyText style={styles.problem}>
-                {difference > 0
-                  ? `The items are ${show(difference)} less than the total. Check for a missing item or a wrong amount.`
-                  : `The items are ${show(-difference)} more than the total. Check for a missed discount or a wrong amount.`}
-              </BodyText>
-
-              <Button
-                text="Add as an adjustment"
-                color="#262D34"
-                borderColor="#5AA4FE"
-                onPress={() =>
-                  addItem({
-                    title: 'Adjustment',
-                    categoryId: 'adjustment',
-                    amount: formatAmount(difference, draft.currency),
-                  })
-                }
-              />
-            </>
-          )}
-        </View>
-
         <BodyText style={styles.label}>Note</BodyText>
         <TextInput
           style={[styles.input, styles.note]}
@@ -370,6 +371,14 @@ export default function ReceiptPage() {
           onChangeText={(note) => update({ note })}
         />
       </ScrollView>
+
+      <View style={[styles.footer, { paddingBottom: insets.bottom + 14 }]}>
+        <Button
+          text="Save receipt"
+          disabled={!payload || saving}
+          onPress={() => save()}
+        />
+      </View>
 
       {choosingDate && (
         <DatePicker
@@ -397,43 +406,47 @@ export default function ReceiptPage() {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themed((theme) => ({
   header: {
     paddingHorizontal: 12,
-    paddingVertical: 10,
+    paddingVertical: 8,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    borderBottomWidth: 1,
-    borderBottomColor: '#343B42',
   },
-  title: { color: 'white', fontSize: 17, fontFamily: Fonts.Inter700 },
-  save: {
-    paddingVertical: 10,
-    paddingHorizontal: 20,
-    borderRadius: 100,
-    backgroundColor: 'white',
-  },
-  label: { color: '#9BA2AA' },
-  value: { color: 'white', fontSize: 16 },
+  title: { fontSize: 18, fontFamily: Fonts.Inter600 },
+  section: { fontSize: 19, fontFamily: Fonts.Inter600, marginTop: 12 },
+  label: { color: theme.muted, fontSize: 15 },
+  value: { fontSize: 16 },
   input: {
-    height: 50,
+    height: 52,
     borderWidth: 1,
-    borderColor: '#4B535B',
-    borderRadius: 12,
+    borderColor: theme.field,
+    borderRadius: 14,
     paddingHorizontal: 14,
-    color: 'white',
+    color: theme.text,
+    backgroundColor: theme.surface,
     fontFamily: Fonts.Inter400,
     fontSize: 16,
   },
   note: { height: 90, paddingVertical: 12, textAlignVertical: 'top' },
   linkArea: { paddingVertical: 10, alignSelf: 'flex-start' },
-  link: { color: '#5AA4FE', fontSize: 16 },
+  link: { color: theme.active, fontSize: 16, fontFamily: Fonts.Inter600 },
   summary: {
     gap: 10,
     padding: 16,
-    borderRadius: 12,
-    backgroundColor: '#262D34',
+    borderRadius: 18,
+    borderWidth: 1,
+    borderColor: theme.line,
+    backgroundColor: theme.surface,
   },
-  problem: { color: '#FEC84B', fontSize: 15 },
-});
+  sum: { fontSize: 17, fontFamily: Fonts.Inter600 },
+  problem: { color: theme.problem, fontSize: 15, lineHeight: 21 },
+  footer: {
+    paddingTop: 14,
+    paddingHorizontal: 16,
+    borderTopWidth: 1,
+    borderTopColor: theme.line,
+    backgroundColor: theme.background,
+  },
+}));

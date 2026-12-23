@@ -1,18 +1,20 @@
 import BodyText from '@/components/BodyText';
+import Button from '@/components/Button';
 import HeadlineText from '@/components/HeadlineText';
-import Fonts from '@/constants/Fonts';
-import { formatDate } from '@/helpers/dates';
-import { formatMoney } from '@/lib/money';
+import ReceiptLine from '@/components/ReceiptLine';
+import { useTheme } from '@/constants/theme';
 import { listReceipts } from '@/lib/receipts';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { FlatList, Pressable, StyleSheet, View } from 'react-native';
+import { FlatList } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 type Receipts = Awaited<ReturnType<typeof listReceipts>>;
 
 export default function OverviewPage() {
   const insets = useSafeAreaInsets();
+  const theme = useTheme();
+  const hint = { color: theme.muted, fontSize: 16, lineHeight: 24 };
 
   const [receipts, setReceipts] = useState<Receipts | null>(null);
   const [failed, setFailed] = useState(false);
@@ -38,8 +40,8 @@ export default function OverviewPage() {
 
   return (
     <FlatList
-      style={{ backgroundColor: 'white' }}
-      contentContainerStyle={{ padding: 20, paddingTop: insets.top + 20 }}
+      style={{ backgroundColor: theme.background }}
+      contentContainerStyle={{ padding: 22, paddingTop: insets.top + 18 }}
       data={receipts}
       keyExtractor={(receipt) => receipt.id}
       ListHeaderComponent={
@@ -47,50 +49,29 @@ export default function OverviewPage() {
           <HeadlineText style={{ marginBottom: 12 }}>Receipts</HeadlineText>
 
           {failed && (
-            <BodyText style={styles.hint}>
+            <BodyText style={hint}>
               Your receipts could not be loaded. Check your connection and open
               this page again.
             </BodyText>
           )}
           {!failed && receipts?.length === 0 && (
-            <BodyText style={styles.hint}>
-              Saved receipts will appear here.
-            </BodyText>
+            <>
+              <BodyText style={hint}>
+                Your saved receipts will be listed here.
+              </BodyText>
+              <Button
+                text="Scan a receipt"
+                icon="scan"
+                style={{ marginTop: 20 }}
+                onPress={() => router.push('/scanInvoice')}
+              />
+            </>
           )}
         </>
       }
       renderItem={({ item: { id, transactions: entry } }) => (
-        <Pressable
-          style={styles.row}
-          onPress={() => router.push(`/receipts/${id}`)}
-        >
-          <View style={{ flex: 1 }}>
-            <BodyText style={styles.store} numberOfLines={1}>
-              {entry.merchant}
-            </BodyText>
-            <BodyText style={{ color: '#666F76', marginTop: 2 }}>
-              {formatDate(entry.purchase_date)}
-            </BodyText>
-          </View>
-
-          <BodyText style={{ fontSize: 17 }}>
-            {formatMoney(0 - entry.amount_minor, entry.currency)}
-          </BodyText>
-        </Pressable>
+        <ReceiptLine id={id} entry={entry} />
       )}
     />
   );
 }
-
-const styles = StyleSheet.create({
-  hint: { color: '#666F76', fontSize: 15 },
-  row: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-    paddingVertical: 14,
-    borderBottomWidth: 1,
-    borderBottomColor: '#EAECF0',
-  },
-  store: { fontSize: 17, fontFamily: Fonts.Inter700 },
-});

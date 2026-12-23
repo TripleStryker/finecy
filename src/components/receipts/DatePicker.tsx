@@ -1,4 +1,5 @@
 import Sheet from '@/components/receipts/Sheet';
+import { useScheme, useTheme } from '@/constants/theme';
 import { toCalendarDate } from '@/helpers/dates';
 import DateTimePicker, { useDefaultStyles } from 'react-native-ui-datepicker';
 
@@ -8,7 +9,8 @@ type DatePickerProps = {
 };
 
 export default function DatePicker({ date, onChoose }: DatePickerProps) {
-  const defaultStyles = useDefaultStyles('dark');
+  const theme = useTheme();
+  const defaultStyles = useDefaultStyles(useScheme());
 
   return (
     <Sheet onClose={() => onChoose(null)}>
@@ -20,9 +22,9 @@ export default function DatePicker({ date, onChoose }: DatePickerProps) {
         maxDate={new Date()}
         styles={{
           ...defaultStyles,
-          today: { backgroundColor: '#343B42' },
-          selected: { backgroundColor: '#0D6EFD' },
-          selected_label: { color: 'white' },
+          today: { backgroundColor: theme.raised },
+          selected: { backgroundColor: theme.accent },
+          selected_label: { color: theme.onAccent },
         }}
         onChange={({ date: chosen }) =>
           chosen && onChoose(toCalendarDate(new Date(chosen as Date)))

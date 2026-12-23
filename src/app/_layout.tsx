@@ -1,6 +1,7 @@
 import { Slot } from 'expo-router';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { AppState, View } from 'react-native';
+import { useScheme } from '@/constants/theme';
 import { supabase } from '@/lib/supabase';
 import AuthProvider from '@/providers/AuthProvider';
 import ToastManager from 'toastify-react-native';
@@ -22,6 +23,7 @@ AppState.addEventListener('change', (state) => {
 });
 
 export default function RootLayout() {
+  const scheme = useScheme();
   const [isAppReady, setIsAppReady] = useState(false);
 
   useEffect(() => {
@@ -54,7 +56,7 @@ export default function RootLayout() {
 
   return (
     <SafeAreaProvider>
-      <ToastManager theme="dark" />
+      <ToastManager theme={scheme} />
 
       <AuthProvider>
         {isAppReady && (

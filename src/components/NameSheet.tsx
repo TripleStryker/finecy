@@ -2,8 +2,9 @@ import BodyText from '@/components/BodyText';
 import Button from '@/components/Button';
 import Sheet from '@/components/receipts/Sheet';
 import Fonts from '@/constants/Fonts';
+import { themed, useTheme } from '@/constants/theme';
 import { useState } from 'react';
-import { StyleSheet, TextInput } from 'react-native';
+import { TextInput } from 'react-native';
 
 type NameSheetProps = {
   title: string;
@@ -21,6 +22,9 @@ export default function NameSheet({
   onSubmit,
   onClose,
 }: NameSheetProps) {
+  const theme = useTheme();
+  const styles = useStyles();
+
   const [name, setName] = useState(initial);
   const [problem, setProblem] = useState('');
   const [busy, setBusy] = useState(false);
@@ -49,32 +53,33 @@ export default function NameSheet({
         maxLength={40}
         accessibilityLabel="Category name"
         placeholder="For example Pets"
-        placeholderTextColor="#9BA2AA"
+        placeholderTextColor={theme.muted}
         onChangeText={setName}
         onSubmitEditing={submit}
       />
       {!!problem && <BodyText style={styles.problem}>{problem}</BodyText>}
       <Button
         text={busy ? 'Saving' : action}
-        style={{ marginTop: 16, opacity: name.trim() && !busy ? 1 : 0.4 }}
+        disabled={!name.trim() || busy}
+        style={{ marginTop: 16 }}
         onPress={submit}
       />
     </Sheet>
   );
 }
 
-const styles = StyleSheet.create({
-  title: { color: 'white', fontSize: 17, fontFamily: Fonts.Inter700 },
+const useStyles = themed((theme) => ({
+  title: { fontSize: 18, fontFamily: Fonts.Inter600 },
   input: {
-    height: 50,
+    height: 52,
     marginTop: 14,
     borderWidth: 1,
-    borderColor: '#4B535B',
+    borderColor: theme.field,
     borderRadius: 12,
     paddingHorizontal: 14,
-    color: 'white',
+    color: theme.text,
     fontFamily: Fonts.Inter400,
     fontSize: 16,
   },
-  problem: { color: '#FEC84B', fontSize: 15, marginTop: 10 },
-});
+  problem: { color: theme.problem, fontSize: 15, marginTop: 10 },
+}));

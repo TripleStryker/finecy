@@ -21,10 +21,15 @@ a local copy, and a walk through the screens in a browser with made-up data.
 - People can make their own categories. Corrections are remembered on the server and applied in the
   app after the scan (`src/lib/categoryMemory.ts`), so `scans.extraction` always holds the scanner's
   own choices.
+- The look follows the phone's light or dark setting. All colours are in `src/constants/theme.ts`;
+  screens use `useTheme()` or `themed()` and never name a colour themselves.
+- A three-step guide opens once per person and phone, and again from Profile.
+- Home suggests the largest amount that is easy to cut (`src/lib/savingHint.ts`).
 - The scanner identifies the user from their sign-in, and limits scans per user and per day.
 
 ## Not checked yet
 
+- The new look on a phone. It needs a new build, because fonts and the light or dark setting changed.
 - Long receipts with discounts, deposits or weighed goods.
 - Reopening a receipt and its photo on a phone.
 

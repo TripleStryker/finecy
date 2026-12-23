@@ -1,23 +1,20 @@
 import Loader from '@/components/Loader';
+import Wordmark from '@/components/Wordmark';
 import Fonts from '@/constants/Fonts';
+import { themed, useTheme } from '@/constants/theme';
 import { supabase } from '@/lib/supabase';
 import Button from '@/components/Button';
 import BodyText from '@/components/BodyText';
 import { StatusBar } from 'expo-status-bar';
 import { useState } from 'react';
-import {
-  KeyboardAvoidingView,
-  Platform,
-  StyleSheet,
-  Text,
-  TextInput,
-  View,
-} from 'react-native';
+import { KeyboardAvoidingView, Platform, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Toast } from 'toastify-react-native';
 
 export default function SignInPage() {
   const insets = useSafeAreaInsets();
+  const theme = useTheme();
+  const styles = useStyles();
 
   const [loading, setLoading] = useState(false);
 
@@ -74,12 +71,12 @@ export default function SignInPage() {
 
   return (
     <>
-      <StatusBar style="light" animated />
+      <StatusBar style="auto" animated />
 
       <KeyboardAvoidingView
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
         style={{
-          backgroundColor: '#1B2128',
+          backgroundColor: theme.background,
 
           flex: 1,
 
@@ -97,24 +94,19 @@ export default function SignInPage() {
             justifyContent: 'center',
           }}
         >
-          <Text
-            style={{
-              fontFamily: Fonts.Inter700,
-              fontSize: 30,
-              color: 'white',
-            }}
-          >
-            Finecy
-          </Text>
+          <Wordmark size={64} />
+          <BodyText style={{ color: theme.muted, fontSize: 17, marginTop: 6 }}>
+            Your money, thoughtfully managed.
+          </BodyText>
         </View>
 
-        <View style={{ width: '100%', marginBottom: 75, gap: 10 }}>
+        <View style={{ width: '100%', marginBottom: 40, gap: 10 }}>
           <TextInput
             value={email}
             onChangeText={setEmail}
             style={styles.input}
             placeholder="Email"
-            placeholderTextColor="#9BA2AA"
+            placeholderTextColor={theme.muted}
             accessibilityLabel="Email"
             autoCapitalize="none"
             autoComplete="email"
@@ -127,25 +119,18 @@ export default function SignInPage() {
             onChangeText={setPassword}
             style={styles.input}
             placeholder="Password"
-            placeholderTextColor="#9BA2AA"
+            placeholderTextColor={theme.muted}
             accessibilityLabel="Password"
             autoCapitalize="none"
             autoComplete="password"
             secureTextEntry
           />
 
-          <Button
-            text="Log in"
-            textColor="white"
-            color="#5AA4FE"
-            onPress={() => submit('log-in')}
-          />
+          <Button text="Log in" onPress={() => submit('log-in')} />
 
           <Button
             text="Sign up"
-            textColor="white"
-            color="#1B2128"
-            borderColor="#5AA4FE"
+            kind="outline"
             onPress={() => submit('sign-up')}
           />
         </View>
@@ -155,15 +140,15 @@ export default function SignInPage() {
             style={{
               textAlign: 'center',
               fontSize: 15,
-              color: '#D0D5DD',
+              color: theme.muted,
             }}
           >
             By signing in, you agree to our{' '}
-            <BodyText style={{ color: '#5AA4FE', fontSize: 15 }}>
+            <BodyText style={{ color: theme.active, fontSize: 15 }}>
               Terms of Service
             </BodyText>{' '}
             and{' '}
-            <BodyText style={{ color: '#5AA4FE', fontSize: 15 }}>
+            <BodyText style={{ color: theme.active, fontSize: 15 }}>
               Privacy Policy
             </BodyText>
             .
@@ -176,18 +161,19 @@ export default function SignInPage() {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themed((theme) => ({
   input: {
     height: 55,
 
     borderWidth: 1,
-    borderColor: '#343B42',
+    borderColor: theme.field,
     borderRadius: 16,
 
     paddingHorizontal: 20,
 
-    color: 'white',
+    color: theme.text,
+    backgroundColor: theme.surface,
     fontFamily: Fonts.Inter400,
     fontSize: 16,
   },
-});
+}));
