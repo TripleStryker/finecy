@@ -20,6 +20,8 @@ type DueCardProps = {
   due: Due;
   today: string;
   isSkipped?: boolean;
+  /** Off where the day is already the heading. */
+  hasDate?: boolean;
   onChanged: () => void;
 };
 
@@ -28,6 +30,7 @@ export default function DueCard({
   due: { bill, date },
   today,
   isSkipped = false,
+  hasDate = true,
   onChanged,
 }: DueCardProps) {
   const styles = useStyles();
@@ -86,7 +89,7 @@ export default function DueCard({
           <BodyText style={styles.details}>
             {isSkipped
               ? 'Skipped this time'
-              : `${describeEvery(bill.every)}. ${formatDay(date, today)}`}
+              : `${describeEvery(bill.every)}${hasDate ? `. ${formatDay(date, today)}` : ''}`}
           </BodyText>
         </View>
         <BodyText style={styles.name}>
@@ -94,62 +97,59 @@ export default function DueCard({
         </BodyText>
       </View>
 
-      {!isSkipped && (
-        <Button
-          text={
-            isEarly
-              ? 'Already paid, add it today'
-              : `Add €${formatAmount(bill.amount_minor)}`
-          }
-          kind={isEarly ? 'outline' : 'gold'}
-          disabled={!!busy}
-          onPress={() => accept()}
-        />
-      )}
-
-      <View style={styles.links}>
-        {isSkipped ? (
+      {isSkipped ? (
+        <Pressable
+          style={[styles.link, styles.undo]}
+          accessibilityRole="button"
+          onPress={() => skip(false)}
+        >
+          <BodyText style={styles.linkText}>Expect it after all</BodyText>
+        </Pressable>
+      ) : (
+        <View style={styles.actions}>
+          <Button
+            text={
+              isEarly
+                ? 'Already paid'
+                : `Add €${formatAmount(bill.amount_minor)}`
+            }
+            kind={isEarly ? 'outline' : 'gold'}
+            style={styles.add}
+            disabled={!!busy}
+            onPress={() => accept()}
+          />
           <Pressable
             style={styles.link}
             accessibilityRole="button"
-            onPress={() => skip(false)}
+            accessibilityLabel={`Change ${bill.name} this time`}
+            onPress={() =>
+              router.push({
+                pathname: '/entry',
+                params: { bill: bill.id, due: date },
+              })
+            }
           >
-            <BodyText style={styles.linkText}>Expect it after all</BodyText>
+            <BodyText style={styles.linkText}>Change</BodyText>
           </Pressable>
-        ) : (
-          <>
-            <Pressable
-              style={styles.link}
-              accessibilityRole="button"
-              onPress={() =>
-                router.push({
-                  pathname: '/entry',
-                  params: { bill: bill.id, due: date },
-                })
-              }
-            >
-              <BodyText style={styles.linkText}>Change this one</BodyText>
-            </Pressable>
-            <Pressable
-              style={styles.link}
-              accessibilityRole="button"
-              onPress={() => skip(true)}
-            >
-              <BodyText style={styles.linkText}>Skip this one</BodyText>
-            </Pressable>
-          </>
-        )}
-      </View>
+          <Pressable
+            style={styles.link}
+            accessibilityRole="button"
+            accessibilityLabel={`Skip ${bill.name} this time`}
+            onPress={() => skip(true)}
+          >
+            <BodyText style={styles.linkText}>Skip</BodyText>
+          </Pressable>
+        </View>
+      )}
     </View>
   );
 }
 
 const useStyles = themed((theme) => ({
   card: {
-    gap: 14,
+    gap: 12,
     marginTop: 10,
     padding: 16,
-    paddingBottom: 6,
     borderRadius: 18,
     borderWidth: 1,
     borderColor: theme.line,
@@ -158,11 +158,9 @@ const useStyles = themed((theme) => ({
   row: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   name: { fontSize: 17, fontFamily: Fonts.Inter600 },
   details: { color: theme.muted, fontSize: 14, marginTop: 2 },
-  links: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    marginTop: -4,
-  },
-  link: { paddingVertical: 11 },
+  actions: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  add: { flex: 1, width: 'auto', height: 48, marginRight: 4 },
+  link: { minHeight: 48, justifyContent: 'center', paddingHorizontal: 8 },
+  undo: { alignSelf: 'flex-start', marginLeft: -8, marginVertical: -8 },
   linkText: { color: theme.active, fontSize: 15, fontFamily: Fonts.Inter600 },
 }));

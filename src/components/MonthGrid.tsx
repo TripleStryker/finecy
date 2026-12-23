@@ -59,13 +59,7 @@ export default function MonthGrid({
         accessibilityState={{ selected: date === chosen }}
         onPress={() => onChoose(date)}
       >
-        <View
-          style={[
-            styles.shade,
-            { backgroundColor: background },
-            waiting > 0 && styles.waiting,
-          ]}
-        >
+        <View style={[styles.shade, { backgroundColor: background }]}>
           <BodyText
             style={[styles.number, { color }, date === today && styles.today]}
           >
@@ -78,6 +72,9 @@ export default function MonthGrid({
           >
             {spent !== 0 || waiting > 0 ? shortAmount(spent || waiting) : ' '}
           </BodyText>
+          {waiting > 0 && (
+            <View style={[styles.waiting, { borderColor: text }]} />
+          )}
           {income > 0 && (
             <View style={[styles.income, { borderColor: color }]} />
           )}
@@ -130,7 +127,17 @@ const useStyles = themed((theme) => ({
     justifyContent: 'center',
     borderRadius: 10,
   },
-  waiting: { borderWidth: 1, borderStyle: 'dashed', borderColor: theme.active },
+  // Lies over the square, so it takes no room from the amount.
+  waiting: {
+    position: 'absolute',
+    top: 0,
+    right: 0,
+    bottom: 0,
+    left: 0,
+    borderRadius: 10,
+    borderWidth: 1,
+    borderStyle: 'dashed',
+  },
   number: { fontSize: 12, opacity: 0.8 },
   today: { textDecorationLine: 'underline', fontFamily: Fonts.Inter600 },
   amount: { fontSize: 15, fontFamily: Fonts.Inter600 },
