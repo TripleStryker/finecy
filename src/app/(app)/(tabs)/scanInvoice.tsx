@@ -4,8 +4,13 @@ import Loader from '@/components/Loader';
 import Fonts from '@/constants/Fonts';
 import { themed, themes, useTheme } from '@/constants/theme';
 import { applyMemory } from '@/lib/categoryMemory';
-import { draftFromScan, emptyDraft } from '@/lib/receiptDraft';
 import {
+  draftFromScan,
+  emptyDraft,
+  type ReceiptDraft,
+} from '@/lib/receiptDraft';
+import {
+  discardScan,
   keepLocalDraft,
   loadLocalDraft,
   loadMemory,
@@ -13,6 +18,7 @@ import {
   scanReceipt,
 } from '@/lib/receipts';
 import { useAuth } from '@/providers/AuthProvider';
+import { useDialog } from '@/providers/DialogProvider';
 import { useCategories } from '@/providers/CategoriesProvider';
 import FA6 from '@expo/vector-icons/FontAwesome6';
 import Ionicons from '@expo/vector-icons/Ionicons';
@@ -23,7 +29,7 @@ import * as ImagePicker from 'expo-image-picker';
 import { router, useFocusEffect } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useCallback, useRef, useState } from 'react';
-import { Alert, Pressable, View } from 'react-native';
+import { Pressable, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Toast } from 'toastify-react-native';
 
@@ -38,6 +44,7 @@ export default function ScanReceiptPage() {
   const insets = useSafeAreaInsets();
   const theme = useTheme();
   const styles = useStyles();
+  const ask = useDialog();
   const { session } = useAuth();
   const { categories } = useCategories();
   const userId = session?.user.id ?? '';
@@ -116,6 +123,18 @@ export default function ScanReceiptPage() {
       if (!result.canceled) await prepare(result.assets[0]);
     });
 
+  const startDraft = (draft: ReceiptDraft) => {
+    const replaced = loadLocalDraft(userId)?.scanId;
+
+    keepLocalDraft(userId, draft);
+
+    if (replaced && replaced !== draft.scanId) {
+      discardScan(replaced).catch(() =>
+        console.warn('A replaced scan could not be removed'),
+      );
+    }
+  };
+
   const openDraft = (id: string) => {
     setPhoto(null);
     router.push(`/receipts/${id}?draft=1`);
@@ -125,14 +144,11 @@ export default function ScanReceiptPage() {
   const replacingDraft = (action: () => void) => {
     if (!draftId) return action();
 
-    Alert.alert(
-      'Replace your unfinished receipt?',
-      'The receipt you have not saved yet will be removed.',
-      [
-        { text: 'Keep it', style: 'cancel' },
-        { text: 'Replace', style: 'destructive', onPress: action },
-      ],
-    );
+    ask({
+      title: 'Replace your unfinished receipt?',
+      message: 'The receipt you have not saved yet will be removed.',
+      actions: [{ text: 'Keep it' }, { text: 'Replace', onPress: action }],
+    });
   };
 
   const readPhoto = ({ scanId, base64 }: Photo) =>
@@ -142,8 +158,7 @@ export default function ScanReceiptPage() {
         loadMemory().catch(() => []), // without it, the scanner's own choices are shown
       ]);
 
-      keepLocalDraft(
-        userId,
+      startDraft(
         applyMemory(
           draftFromScan(scanId, result.extraction),
           memory,
@@ -165,7 +180,7 @@ export default function ScanReceiptPage() {
   const enterByHand = () => {
     const draft = emptyDraft(newId());
 
-    keepLocalDraft(userId, draft);
+    startDraft(draft);
     openDraft(draft.id);
   };
 

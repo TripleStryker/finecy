@@ -35,6 +35,8 @@ export const messageFor = (code: string, fallback: string) =>
   Object.entries(MESSAGES).find(([known]) => code.includes(known))?.[1] ??
   fallback;
 
+const PAGE = 1000; // the most rows one request returns
+
 /** An id that lets the server recognise a repeated request. It is not a secret. */
 export const newId = () =>
   'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (char) => {
@@ -87,19 +89,34 @@ export async function saveReceipt(
   }
 }
 
+/** Every saved receipt, newest first. */
 export async function listReceipts() {
-  const { data, error } = await supabase
-    .from('receipts')
-    .select(
-      'id, transactions!inner(merchant, purchase_date, amount_minor, currency)',
-    )
-    .order('transactions(purchase_date)', { ascending: false })
-    .order('created_at', { ascending: false })
-    .limit(200);
+  const page = async (from: number) => {
+    const { data, error } = await supabase
+      .from('receipts')
+      .select(
+        'id, transactions!inner(merchant, purchase_date, amount_minor, currency)',
+      )
+      .order('transactions(purchase_date)', { ascending: false })
+      .order('created_at', { ascending: false })
+      .order('id')
+      .range(from, from + PAGE - 1);
 
-  if (error) throw error;
+    if (error) throw error;
 
-  return data;
+    return data;
+  };
+  const receipts = await page(0);
+
+  while (receipts.length > 0 && receipts.length % PAGE === 0) {
+    const more = await page(receipts.length);
+
+    if (more.length === 0) break;
+
+    receipts.push(...more);
+  }
+
+  return receipts;
 }
 
 /** Everything bought from the first month up to, but not including, the last one. */
@@ -212,8 +229,6 @@ export async function saveCategory(category: {
   return data;
 }
 
-const PAGE = 1000; // the most rows one request returns
-
 export async function loadMemory(): Promise<Remembered[]> {
   const memory: Remembered[] = [];
 
@@ -241,6 +256,18 @@ export async function remember(lessons: Lesson[]) {
   });
 
   if (error) throw error;
+}
+
+/** Erases a scan that was never saved, and its photo. Does nothing to a saved receipt. */
+export async function discardScan(scanId: string) {
+  const { data: photo, error } = await supabase.rpc('discard_scan', {
+    p_id: scanId,
+  });
+  const failed =
+    error ||
+    (photo && (await supabase.storage.from('invoices').remove([photo])).error);
+
+  if (failed) throw new Error('Check your connection and try again.');
 }
 
 /** Whether another saved receipt has the same place, date and total: probably the same paper. */

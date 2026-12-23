@@ -18,6 +18,7 @@ import {
   type ReceiptDraft,
 } from '@/lib/receiptDraft';
 import {
+  discardScan,
   dropLocalDraft,
   isProbablySaved,
   keepLocalDraft,
@@ -29,13 +30,13 @@ import {
   saveReceipt,
 } from '@/lib/receipts';
 import { useAuth } from '@/providers/AuthProvider';
+import { useDialog } from '@/providers/DialogProvider';
 import { useCategories } from '@/providers/CategoriesProvider';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { Image } from 'expo-image';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 import {
-  Alert,
   KeyboardAvoidingView,
   Platform,
   Pressable,
@@ -53,6 +54,7 @@ export default function ReceiptPage() {
   const insets = useSafeAreaInsets();
   const theme = useTheme();
   const styles = useStyles();
+  const ask = useDialog();
   const { session } = useAuth();
   const { categories } = useCategories();
   const userId = session?.user.id ?? '';
@@ -63,7 +65,7 @@ export default function ReceiptPage() {
 
   const [draft, setDraft] = useState<ReceiptDraft | null>(null);
   const [changed, setChanged] = useState(false);
-  const [saving, setSaving] = useState(false);
+  const [working, setWorking] = useState('');
   const [photoUrl, setPhotoUrl] = useState<string | null>(null);
   const [choosingDate, setChoosingDate] = useState(false);
   const [categoryFor, setCategoryFor] = useState<string | null>(null);
@@ -117,22 +119,42 @@ export default function ReceiptPage() {
   const difference = review.difference ?? 0;
   const show = (minor: number) => formatMoney(minor, draft.currency || 'EUR');
 
-  const save = async (evenIfSaved = false) => {
-    if (!payload || saving) return;
+  const discard = async () => {
+    setWorking('Removing');
 
-    setSaving(true);
+    try {
+      if (draft.scanId) await discardScan(draft.scanId);
+
+      dropLocalDraft(userId);
+      Toast.show({ type: 'success', text1: 'Receipt removed' });
+      goBack();
+    } catch (error) {
+      Toast.show({
+        type: 'error',
+        text1: 'Not removed',
+        text2: error instanceof Error ? error.message : 'Please try again.',
+      });
+      setWorking('');
+    }
+  };
+
+  const save = async (evenIfSaved = false) => {
+    if (!payload || working) return;
+
+    setWorking('Saving');
 
     try {
       if (isDraft && !evenIfSaved && (await isProbablySaved(payload))) {
-        setSaving(false);
-        Alert.alert(
-          'You may have this receipt already',
-          'A saved receipt has the same store, date and total. Saving this one too would count the money twice.',
-          [
-            { text: 'Don’t save', style: 'cancel' },
-            { text: 'It’s a different one', onPress: () => save(true) },
+        setWorking('');
+        ask({
+          title: 'You may have this receipt already',
+          message:
+            'A saved receipt has the same store, date and total. Saving this one too would count the money twice. If you don’t save it, this one is removed and the saved one stays.',
+          actions: [
+            { text: 'Don’t save it', onPress: discard },
+            { text: 'It’s different, save it', onPress: () => save(true) },
           ],
-        );
+        });
 
         return;
       }
@@ -163,17 +185,29 @@ export default function ReceiptPage() {
         text1: 'Not saved',
         text2: error instanceof Error ? error.message : 'Please try again.',
       });
-      setSaving(false);
+      setWorking('');
     }
   };
 
   const close = () => {
-    if (isDraft || !changed) return goBack();
+    if (isDraft) {
+      return ask({
+        title: 'Finish this receipt later?',
+        message: 'It is not saved yet, so it does not count in your spending.',
+        actions: [
+          { text: 'Keep it for later', onPress: goBack },
+          { text: 'Remove it', onPress: discard },
+        ],
+      });
+    }
 
-    Alert.alert('Leave without saving?', 'Your changes will be lost.', [
-      { text: 'Stay', style: 'cancel' },
-      { text: 'Leave', style: 'destructive', onPress: goBack },
-    ]);
+    if (!changed) return goBack();
+
+    ask({
+      title: 'Leave without saving?',
+      message: 'Your changes will be lost.',
+      actions: [{ text: 'Stay' }, { text: 'Leave', onPress: goBack }],
+    });
   };
 
   const togglePhoto = async () => {
@@ -375,7 +409,7 @@ export default function ReceiptPage() {
       <View style={[styles.footer, { paddingBottom: insets.bottom + 14 }]}>
         <Button
           text="Save receipt"
-          disabled={!payload || saving}
+          disabled={!payload || !!working}
           onPress={() => save()}
         />
       </View>
@@ -401,7 +435,7 @@ export default function ReceiptPage() {
         />
       )}
 
-      {saving && <Loader text="Saving" />}
+      {!!working && <Loader text={working} />}
     </KeyboardAvoidingView>
   );
 }

@@ -215,6 +215,7 @@ export type Database = {
         };
         Returns: undefined;
       };
+      discard_scan: { Args: { p_id: string }; Returns: string | null };
       delete_income: { Args: { p_id: string }; Returns: undefined };
       remember_categories: { Args: { p_entries: Json }; Returns: undefined };
     };

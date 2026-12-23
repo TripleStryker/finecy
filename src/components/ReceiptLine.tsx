@@ -8,6 +8,8 @@ import { Pressable, View } from 'react-native';
 
 type ReceiptLineProps = {
   id: string;
+  /** Off when the list already says which day it is. */
+  showDate?: boolean;
   entry: {
     merchant: string;
     purchase_date: string;
@@ -17,7 +19,11 @@ type ReceiptLineProps = {
 };
 
 /** A saved receipt in a list. Tapping it opens the receipt. */
-export default function ReceiptLine({ id, entry }: ReceiptLineProps) {
+export default function ReceiptLine({
+  id,
+  entry,
+  showDate = true,
+}: ReceiptLineProps) {
   const styles = useStyles();
 
   return (
@@ -30,9 +36,11 @@ export default function ReceiptLine({ id, entry }: ReceiptLineProps) {
         <BodyText style={styles.store} numberOfLines={1}>
           {entry.merchant}
         </BodyText>
-        <BodyText style={styles.date}>
-          {formatDate(entry.purchase_date)}
-        </BodyText>
+        {showDate && (
+          <BodyText style={styles.date}>
+            {formatDate(entry.purchase_date)}
+          </BodyText>
+        )}
       </View>
 
       <BodyText style={styles.store}>

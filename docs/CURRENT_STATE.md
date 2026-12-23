@@ -25,7 +25,10 @@ a local copy, and a walk through the screens in a browser with made-up data.
   changed; earlier months keep theirs. Only the current month's can be changed.
 - Spending typed by hand is saved as a receipt with one item. Income is a ledger entry of its own,
   in euros, and can be changed or deleted.
-- Saving a receipt with the same store, date and total as another one asks first.
+- Saving a receipt with the same store, date and total as another one asks first. Choosing not to save
+  erases the scan's contents and its photo (`discard_scan`); its row stays because the daily limits count it.
+- The receipt list is grouped by date or by shop, and can show one shop (`src/lib/receiptList.ts`).
+- Questions use the app's own dialog: `useDialog()` from `src/providers/DialogProvider.tsx`, not `Alert`.
 - The look follows the phone's light or dark setting. All colours are in `src/constants/theme.ts`;
   screens use `useTheme()` or `themed()` and never name a colour themselves.
 - A three-step guide opens once per person and phone, and again from Profile.
@@ -56,4 +59,5 @@ a local copy, and a walk through the screens in a browser with made-up data.
 
 - `npm test`, `npm run lint`, `npx tsc --noEmit`
 - `deno test --allow-env --no-lock supabase/tests/scan-receipt.test.ts`
-- `supabase/tests/receipts.sql`, `categories.sql` and `budgets.sql` in a database with the migrations applied (they roll back)
+- `supabase/tests/receipts.sql`, `categories.sql` and `budgets.sql` in a database with the migrations applied (they roll back).
+  `discard.sql` runs only on a local copy

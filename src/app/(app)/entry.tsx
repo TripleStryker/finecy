@@ -13,11 +13,11 @@ import { deleteIncome, loadIncome, saveIncome } from '@/lib/ledger';
 import { formatAmount, parseAmount } from '@/lib/money';
 import { simpleDraft, savePayload } from '@/lib/receiptDraft';
 import { isProbablySaved, newId, saveReceipt } from '@/lib/receipts';
+import { useDialog } from '@/providers/DialogProvider';
 import { useCategories } from '@/providers/CategoriesProvider';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 import {
-  Alert,
   KeyboardAvoidingView,
   Platform,
   Pressable,
@@ -35,6 +35,7 @@ export default function EntryPage() {
   const insets = useSafeAreaInsets();
   const theme = useTheme();
   const styles = useStyles();
+  const ask = useDialog();
   const { categories } = useCategories();
   const { id: incomeId } = useLocalSearchParams<{ id?: string }>();
 
@@ -113,14 +114,15 @@ export default function EntryPage() {
       if (!payload) return null;
 
       if (!evenIfSaved && (await isProbablySaved(payload))) {
-        Alert.alert(
-          'You may have this already',
-          'Saved spending has the same name, date and amount. Saving this too would count the money twice.',
-          [
-            { text: 'Don’t save', style: 'cancel' },
-            { text: 'It’s a different one', onPress: () => save(true) },
+        ask({
+          title: 'You may have this already',
+          message:
+            'Saved spending has the same name, date and amount. Saving this too would count the money twice.',
+          actions: [
+            { text: 'Don’t save it', onPress: goBack },
+            { text: 'It’s different, save it', onPress: () => save(true) },
           ],
-        );
+        });
 
         return null;
       }
@@ -131,19 +133,22 @@ export default function EntryPage() {
     });
 
   const remove = () =>
-    Alert.alert('Delete this income?', 'This cannot be undone.', [
-      { text: 'Keep it', style: 'cancel' },
-      {
-        text: 'Delete',
-        style: 'destructive',
-        onPress: () =>
-          run('Deleting', async () => {
-            await deleteIncome(id);
+    ask({
+      title: 'Delete this income?',
+      message: 'This cannot be undone.',
+      actions: [
+        { text: 'Keep it' },
+        {
+          text: 'Delete',
+          onPress: () =>
+            run('Deleting', async () => {
+              await deleteIncome(id);
 
-            return 'Income deleted';
-          }),
-      },
-    ]);
+              return 'Income deleted';
+            }),
+        },
+      ],
+    });
 
   return (
     <KeyboardAvoidingView

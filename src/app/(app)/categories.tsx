@@ -8,10 +8,11 @@ import { themed, useTheme } from '@/constants/theme';
 import type { Category } from '@/lib/categoryIndex';
 import type { Remembered } from '@/lib/categoryMemory';
 import { loadMemory, remember, saveCategory } from '@/lib/receipts';
+import { useDialog } from '@/providers/DialogProvider';
 import { useCategories } from '@/providers/CategoriesProvider';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useEffect, useState } from 'react';
-import { Alert, Pressable, ScrollView, View } from 'react-native';
+import { Pressable, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Toast } from 'toastify-react-native';
 
@@ -29,6 +30,7 @@ export default function CategoriesPage() {
   const insets = useSafeAreaInsets();
   const theme = useTheme();
   const styles = useStyles();
+  const ask = useDialog();
   const { categories, reload } = useCategories();
 
   const [editing, setEditing] = useState<Editing | null>(null);
@@ -42,14 +44,14 @@ export default function CategoriesPage() {
   }, []);
 
   const remove = (category: Category) =>
-    Alert.alert(
-      `Remove ${category.name}?`,
-      'You can’t choose it any more, and what the app remembered for it is forgotten. Spending already in it stays there.',
-      [
-        { text: 'Keep it', style: 'cancel' },
+    ask({
+      title: `Remove ${category.name}?`,
+      message:
+        'You can’t choose it any more, and what the app remembered for it is forgotten. Spending already in it stays there.',
+      actions: [
+        { text: 'Keep it' },
         {
           text: 'Remove',
-          style: 'destructive',
           onPress: async () => {
             try {
               await saveCategory({ ...category, archived: true });
@@ -61,7 +63,7 @@ export default function CategoriesPage() {
           },
         },
       ],
-    );
+    });
 
   const forget = async (entry: Remembered) => {
     try {
