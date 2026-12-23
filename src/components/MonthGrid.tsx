@@ -48,35 +48,35 @@ export default function MonthGrid({
     return (
       <Pressable
         key={date}
-        style={[
-          styles.square,
-          { backgroundColor: background },
-          date === chosen && styles.chosen,
-        ]}
+        style={[styles.square, date === chosen && styles.chosen]}
         accessibilityRole="button"
         accessibilityLabel={label.filter(Boolean).join(', ')}
         accessibilityState={{ selected: date === chosen }}
         onPress={() => onChoose(date)}
       >
-        <BodyText
-          style={[styles.number, { color }, date === today && styles.today]}
-        >
-          {Number(date.slice(8))}
-        </BodyText>
-        <BodyText
-          style={[styles.amount, { color }]}
-          numberOfLines={1}
-          adjustsFontSizeToFit
-        >
-          {spent !== 0 ? shortAmount(spent) : ' '}
-        </BodyText>
-        {income > 0 && <View style={styles.income} />}
+        <View style={[styles.shade, { backgroundColor: background }]}>
+          <BodyText
+            style={[styles.number, { color }, date === today && styles.today]}
+          >
+            {Number(date.slice(8))}
+          </BodyText>
+          <BodyText
+            style={[styles.amount, { color }]}
+            numberOfLines={1}
+            adjustsFontSizeToFit
+          >
+            {spent !== 0 ? shortAmount(spent) : ' '}
+          </BodyText>
+          {income > 0 && (
+            <View style={[styles.income, { borderColor: color }]} />
+          )}
+        </View>
       </Pressable>
     );
   };
 
   return (
-    <View style={{ gap: 5 }}>
+    <View>
       <View style={styles.week}>
         {WEEKDAYS.map((day) => (
           <BodyText key={day} style={styles.weekday}>
@@ -95,7 +95,7 @@ export default function MonthGrid({
 }
 
 const useStyles = themed((theme) => ({
-  week: { flexDirection: 'row', gap: 5 },
+  week: { flexDirection: 'row' },
   weekday: {
     flex: 1,
     textAlign: 'center',
@@ -105,24 +105,31 @@ const useStyles = themed((theme) => ({
   },
   square: {
     flex: 1,
-    height: 54,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderRadius: 12,
+    height: 60,
+    padding: 2,
+    borderRadius: 14,
     borderWidth: 2,
     borderColor: 'transparent',
   },
-  chosen: { borderColor: theme.accent },
+  // The gap inside the ring keeps it visible around every shade.
+  chosen: { borderColor: theme.active },
+  shade: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: 10,
+  },
   number: { fontSize: 12, opacity: 0.8 },
   today: { textDecorationLine: 'underline', fontFamily: Fonts.Inter600 },
   amount: { fontSize: 15, fontFamily: Fonts.Inter600 },
   income: {
     position: 'absolute',
-    top: 5,
-    right: 5,
-    width: 7,
-    height: 7,
-    borderRadius: 4,
+    top: 4,
+    right: 4,
+    width: 9,
+    height: 9,
+    borderRadius: 5,
+    borderWidth: 1,
     backgroundColor: theme.accent,
   },
 }));
