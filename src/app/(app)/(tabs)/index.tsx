@@ -123,7 +123,6 @@ export default function HomePage() {
       </View>
 
       <AmountCard
-        label="Spent this month"
         month={month}
         spent={summary && summary.spent}
         before={before && before.spent}
@@ -145,8 +144,8 @@ export default function HomePage() {
 
       {summary?.categories.length === 0 && (
         <BodyText style={styles.hint}>
-          No spending in euros this month. Scan a receipt and you will see here
-          where the money went.
+          No spending in euros in {formatMonth(month)}. Scan a receipt and you
+          will see here where the money went.
         </BodyText>
       )}
 
@@ -160,7 +159,8 @@ export default function HomePage() {
             <BodyText style={styles.savingTitle}>Where you could save</BodyText>
             <BodyText style={styles.savingText}>
               {categories.name(hint.categoryId)}:{' '}
-              {formatMoney(hint.spent, 'EUR')} this month. See what you bought.
+              {formatMoney(hint.spent, 'EUR')} in {formatMonth(month)}. See what
+              you bought.
             </BodyText>
           </View>
           <Ionicons name="chevron-forward" size={18} color={theme.muted} />

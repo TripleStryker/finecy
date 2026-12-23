@@ -121,7 +121,6 @@ export default function SpendingPage() {
         <>
           <View style={{ marginTop: 18 }}>
             <AmountCard
-              label="Spent this month"
               month={month}
               spent={detail.spent}
               before={before.spent}

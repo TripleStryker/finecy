@@ -8,7 +8,6 @@ import { shiftMonth } from '@/lib/monthSummary';
 import { View } from 'react-native';
 
 type AmountCardProps = {
-  label: string;
   month: string;
   /** Null while it is loading. */
   spent: number | null;
@@ -16,12 +15,7 @@ type AmountCardProps = {
 };
 
 /** The page's main amount, compared with the whole month before. */
-export default function AmountCard({
-  label,
-  month,
-  spent,
-  before,
-}: AmountCardProps) {
+export default function AmountCard({ month, spent, before }: AmountCardProps) {
   const theme = useTheme();
   const styles = useStyles();
   const [whole, cents] =
@@ -29,7 +23,7 @@ export default function AmountCard({
 
   return (
     <View style={styles.card}>
-      <BodyText style={styles.label}>{label}</BodyText>
+      <BodyText style={styles.label}>Spent in {formatMonth(month)}</BodyText>
       <BodyText style={styles.amount} numberOfLines={1} adjustsFontSizeToFit>
         {whole}
         {!!cents && <BodyText style={styles.cents}>.{cents}</BodyText>}
