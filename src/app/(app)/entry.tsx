@@ -37,14 +37,19 @@ export default function EntryPage() {
   const styles = useStyles();
   const ask = useDialog();
   const { categories } = useCategories();
-  const { id: incomeId } = useLocalSearchParams<{ id?: string }>();
+  const { id: incomeId, date: startDate } = useLocalSearchParams<{
+    id?: string;
+    date?: string;
+  }>();
 
   // The same id is used for every try, so a repeated save never counts the money twice.
   const [id] = useState(() => incomeId ?? newId());
   const [isIncome, setIsIncome] = useState(!!incomeId);
   const [name, setName] = useState('');
   const [amountText, setAmountText] = useState('');
-  const [date, setDate] = useState(() => toCalendarDate(new Date()));
+  const [date, setDate] = useState(
+    () => startDate ?? toCalendarDate(new Date()),
+  );
   const [categoryId, setCategoryId] = useState('');
   const [sheet, setSheet] = useState<'date' | 'category' | null>(null);
   const [busy, setBusy] = useState(incomeId ? 'Opening income' : '');

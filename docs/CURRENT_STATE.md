@@ -28,6 +28,8 @@ a local copy, and a walk through the screens in a browser with made-up data.
 - Saving a receipt with the same store, date and total as another one asks first. Choosing not to save
   erases the scan's contents and its photo (`discard_scan`); its row stays because the daily limits count it.
 - The receipt list is grouped by date or by shop, and can show one shop (`src/lib/receiptList.ts`).
+- The calendar shows each day's spending, shaded by rank within the month, and can show one category
+  (`src/lib/calendar.ts`). A chosen day lists its entries and can get a new one by hand.
 - Questions use the app's own dialog: `useDialog()` from `src/providers/DialogProvider.tsx`, not `Alert`.
 - The look follows the phone's light or dark setting. All colours are in `src/constants/theme.ts`;
   screens use `useTheme()` or `themed()` and never name a colour themselves.
@@ -51,7 +53,7 @@ a local copy, and a walk through the screens in a browser with made-up data.
 ## Missing
 
 - Password reset, and Google and Apple sign-in.
-- Calendar content, search and offline use.
+- Upcoming bills, search and offline use.
 - Deleting receipts and hand-typed spending, trash, receipt expiry, account deletion and removal of abandoned photos.
 - The dashboard totals euros only. Receipts in other currencies are counted and mentioned.
 

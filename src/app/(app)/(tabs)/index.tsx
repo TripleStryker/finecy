@@ -3,6 +3,7 @@ import BodyText from '@/components/BodyText';
 import BudgetLink, { BudgetSheet } from '@/components/BudgetLink';
 import Button from '@/components/Button';
 import CategoryBadge from '@/components/CategoryBadge';
+import MonthSwitcher from '@/components/MonthSwitcher';
 import CategoryPicker from '@/components/receipts/CategoryPicker';
 import ReceiptLine from '@/components/ReceiptLine';
 import SpendingLine from '@/components/SpendingLine';
@@ -74,9 +75,9 @@ export default function HomePage() {
     return <Redirect href="/welcome" />;
   }
 
-  const changeMonth = (by: number) => {
+  const changeMonth = (next: string) => {
     setEntries(null);
-    setMonth(shiftMonth(month, by));
+    setMonth(next);
   };
 
   const summary = entries && summarizeMonth(entries, month, categories);
@@ -113,25 +114,7 @@ export default function HomePage() {
         Your money, thoughtfully managed.
       </BodyText>
 
-      <View style={styles.months}>
-        <Pressable
-          style={styles.arrow}
-          accessibilityLabel="Previous month"
-          onPress={() => changeMonth(-1)}
-        >
-          <Ionicons name="chevron-back" size={22} color={theme.text} />
-        </Pressable>
-
-        <BodyText style={styles.month}>{formatMonth(month)}</BodyText>
-
-        <Pressable
-          style={styles.arrow}
-          accessibilityLabel="Next month"
-          onPress={() => changeMonth(1)}
-        >
-          <Ionicons name="chevron-forward" size={22} color={theme.text} />
-        </Pressable>
-      </View>
+      <MonthSwitcher month={month} onChange={changeMonth} />
 
       <AmountCard
         month={month}
@@ -207,7 +190,7 @@ export default function HomePage() {
 
       {choosing && (
         <CategoryPicker
-          forBudget
+          wholeCategories
           onChoose={(id) => {
             setChoosing(false);
             setBudgetFor(id);
@@ -312,16 +295,6 @@ export default function HomePage() {
 
 const useStyles = themed((theme) => ({
   tagline: { color: theme.muted, fontSize: 16, marginTop: 4 },
-  months: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginTop: 14,
-    marginBottom: 8,
-    marginHorizontal: -10,
-  },
-  arrow: { padding: 11 },
-  month: { fontSize: 17, fontFamily: Fonts.Inter600 },
   hint: { color: theme.muted, fontSize: 15, lineHeight: 22, marginTop: 14 },
   budgetHint: { color: theme.muted, fontSize: 15, lineHeight: 22 },
   budgets: {

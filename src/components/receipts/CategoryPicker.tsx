@@ -12,13 +12,13 @@ import { Pressable, ScrollView, useWindowDimensions } from 'react-native';
 
 type CategoryPickerProps = {
   onChoose: (id: string | null) => void;
-  /** For a budget, a main category stands for everything in it. */
-  forBudget?: boolean;
+  /** For budgets and filters: a main category stands for everything in it. */
+  wholeCategories?: boolean;
 };
 
 export default function CategoryPicker({
   onChoose,
-  forBudget = false,
+  wholeCategories = false,
 }: CategoryPickerProps) {
   const theme = useTheme();
   const styles = useStyles();
@@ -30,11 +30,15 @@ export default function CategoryPicker({
   const mainName = main && categories.name(main);
   const options = main
     ? [
-        ...(forBudget ? [{ id: main, name: `All of ${mainName}` }] : []),
+        ...(wholeCategories ? [{ id: main, name: `All of ${mainName}` }] : []),
         ...categories.children(main),
-        ...(forBudget ? [] : [{ id: main, name: `${mainName}, not sorted` }]),
+        ...(wholeCategories
+          ? []
+          : [{ id: main, name: `${mainName}, not sorted` }]),
       ]
-    : categories.mains.filter(({ id }) => !forBudget || canHaveBudget(id));
+    : categories.mains.filter(
+        ({ id }) => !wholeCategories || canHaveBudget(id),
+      );
 
   if (creating) {
     return (

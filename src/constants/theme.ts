@@ -31,6 +31,14 @@ const light = {
   active: FOREST,
   track: '#DDE2DA',
 
+  /** Calendar days: no spending, then cheaper to more expensive. */
+  shades: [
+    { background: '#EFEDE6', text: FOREST_INK },
+    { background: '#D3DFD6', text: FOREST_INK },
+    { background: '#93B2A2', text: FOREST_INK },
+    { background: FOREST, text: IVORY },
+  ],
+
   badge: FOREST,
   onBadge: '#E4D2A9',
 
@@ -61,6 +69,13 @@ const dark: Theme = {
 
   active: GOLD,
   track: '#2F4239',
+
+  shades: [
+    { background: '#18221D', text: '#F4F1E9' },
+    { background: '#2B3F35', text: '#F4F1E9' },
+    { background: '#47685A', text: '#F4F1E9' },
+    { background: '#8DB5A1', text: FOREST_INK },
+  ],
 
   badge: '#2B3A32',
   onBadge: '#E4D2A9',
