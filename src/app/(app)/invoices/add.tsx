@@ -24,6 +24,7 @@ import DateTimePicker, { useDefaultStyles } from 'react-native-ui-datepicker';
 import { Toast } from 'toastify-react-native';
 import type Invoice from '@/types/Invoice';
 import type { Item } from '@/types/Invoice';
+import Category from '@/enums/Category';
 import type InvoiceInfoExtractorPayload from '@/types/InvoiceInfoExtractorPayload';
 import CategoryItem from '@/components/CategoryItem';
 import Fonts from '@/constants/Fonts';
@@ -119,6 +120,12 @@ export default function AddInvoicePage() {
         categories: categories.filter((category) => category.items.length > 0),
       };
     });
+  };
+
+  const deleteCategory = (name: string) => {
+    invoice.categories
+      ?.find((category) => category.name === name)
+      ?.items.forEach((item) => changeCategory(item, name, Category.Other));
   };
 
   const changeSubcategory = (item: Item, subcategory?: string) => {
@@ -300,6 +307,7 @@ export default function AddInvoicePage() {
                 changeCategory(item, category.name, to)
               }
               onChangeSubcategory={changeSubcategory}
+              onDeleteCategory={deleteCategory}
             />
           ))}
         </View>

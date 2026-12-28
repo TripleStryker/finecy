@@ -17,6 +17,7 @@ import { storage } from '@/lib/storage';
 type CategoryItemProps = CategoryGroup & {
   onChangeCategory: (item: Item, category: string) => void;
   onChangeSubcategory: (item: Item, subcategory?: string) => void;
+  onDeleteCategory: (category: string) => void;
 };
 
 const findByName = (names: string[], title: string) =>
@@ -27,6 +28,7 @@ export default function CategoryItem({
   items,
   onChangeCategory,
   onChangeSubcategory,
+  onDeleteCategory,
 }: CategoryItemProps) {
   const [isOpen, setIsOpen] = useState(false);
   const [selectedItem, setSelectedItem] = useState<Item | null>(null);
@@ -106,6 +108,7 @@ export default function CategoryItem({
       ...subcategoriesByCategory,
       [title]: [],
     });
+    onDeleteCategory(title);
   };
 
   const deleteSubcategory = (title: string) => {
@@ -113,6 +116,9 @@ export default function CategoryItem({
       ...subcategoriesByCategory,
       [name]: subcategories.filter((s) => s !== title),
     });
+    items
+      .filter((item) => item.subcategory === title)
+      .forEach((item) => onChangeSubcategory(item, undefined));
   };
 
   return (
