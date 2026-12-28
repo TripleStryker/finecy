@@ -100,7 +100,7 @@ export default function CategoryItem({
 
                 <View
                   style={{
-                    width: 30,
+                    minWidth: 30,
                     alignItems: 'flex-end',
                   }}
                 >
