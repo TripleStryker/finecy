@@ -22,12 +22,11 @@ const contentType = 'image/webp';
 // and what fields to extract from it.
 const prompt = `You are an invoice processing assistant. \
 Extract the following fields from the provided invoice image and return them in valid JSON format: \
-invoice_number, invoice_date, invoice_time, seller (an object with: name, registration_number, vat_number, address, phone, email, website, store), categories (a list of objects with: name, items). \
-Each category object must have: \
-- "name" (one of: food, transport, other, health, shopping, leisure) \
-- "items" (a list of objects with: title, quantity, unit_type, unit_price, total_price, discount, subcategory) \
+invoice_number, invoice_date, invoice_time, seller (an object with: name, registration_number, vat_number, address, phone, email, website, store), items (a list of objects with: title, quantity, unit_type, unit_price, total_price, discount, category, subcategory). \
+List every product line of the receipt exactly once, in the same order as on the receipt. \
+The "category" of an item is one of: food, transport, other, health, shopping, leisure. \
 The "unit_type" field specifies the measurement unit (e.g., "kg", "tk", etc.). \
-Group the extracted items under the correct category. If you cannot confidently assign an item to a category, group it under the "other" category. \
+If you cannot confidently choose a category for an item, use "other". \
 Also extract: discounts (a list of objects with: description, amount), total, currency, and payment (an object with: method, card_type, masked_pan). \
 All numeric fields (quantity, unit_price, total_price, discount.amount, total) must be returned as numbers, not strings. \
 The "currency" field must always be returned as a valid ISO 4217 currency code (e.g., "EUR"). \
@@ -89,7 +88,7 @@ const getSubcategoriesPrompt = (own?: OwnCategories) => {
   const ownSubcategories = getOwnSubcategories(own);
 
   let text = ` Every item must have a "subcategory" with one name from these lists, grouped by category: ${JSON.stringify(defaultSubcategories)}. \
-Choose the subcategory that describes the product, for example petrol is Fuel, washing powder is Cleaning products and pet food is Pets, and put the item in the category that contains it. \
+Choose the subcategory that describes the product, for example petrol is Fuel, washing powder is Cleaning products and pet food is Pets, and use the category that contains it. \
 If nothing fits, use "none" as the subcategory. Never omit "subcategory".`;
 
   if (Object.keys(ownSubcategories).length > 0) {
@@ -99,7 +98,7 @@ When one of them fits an item, use it instead of a listed one, written exactly t
 
   if (own?.categories.length) {
     text += ` The user has also created these category names: ${JSON.stringify(own.categories)}. \
-Use them as category "name" values, written exactly the same, when they fit an item better than the default categories.`;
+Use them as "category" values, written exactly the same, when they fit an item better than the default categories.`;
   }
 
   return text;
@@ -209,46 +208,42 @@ Deno.serve(async (req) => {
       );
     }
 
-    // Check the subcategories and merge categories that the model returned twice
-    if (extractedJson.categories) {
-      const lists = { ...defaultSubcategories };
+    // Check the subcategories and group the items by category for the app
+    const { items = [], ...invoiceData } = extractedJson;
 
-      for (const [name, names] of Object.entries(own?.subcategories ?? {})) {
-        lists[name] = [...(lists[name] ?? []), ...names];
-      }
+    const lists = { ...defaultSubcategories };
 
-      const findIn = (category: string, subcategory: string) =>
-        lists[category]?.find(
-          (name) => name.toLowerCase() === subcategory.toLowerCase(),
-        );
-
-      const itemsByCategory: Record<string, unknown[]> = {};
-
-      for (const { name, items } of extractedJson.categories) {
-        for (const item of items ?? []) {
-          const subcategory = String(item.subcategory ?? '');
-
-          // If the subcategory belongs to another category, the item is moved there,
-          // except from the user's own categories
-          const keep =
-            own?.categories.includes(name) || findIn(name, subcategory);
-
-          const category = keep
-            ? name
-            : (Object.keys(lists).find((key) => findIn(key, subcategory)) ??
-              name);
-
-          itemsByCategory[category] = [
-            ...(itemsByCategory[category] ?? []),
-            { ...item, subcategory: findIn(category, subcategory) },
-          ];
-        }
-      }
-
-      extractedJson.categories = Object.entries(itemsByCategory).map(
-        ([name, items]) => ({ name, items }),
-      );
+    for (const [name, names] of Object.entries(own?.subcategories ?? {})) {
+      lists[name] = [...(lists[name] ?? []), ...names];
     }
+
+    const findIn = (category: string, subcategory: string) =>
+      lists[category]?.find(
+        (name) => name.toLowerCase() === subcategory.toLowerCase(),
+      );
+
+    const itemsByCategory: Record<string, unknown[]> = {};
+
+    for (const { category: name = 'other', ...item } of items) {
+      const subcategory = String(item.subcategory ?? '');
+
+      // If the subcategory belongs to another category, the item is moved there,
+      // except from the user's own categories
+      const keep = own?.categories.includes(name) || findIn(name, subcategory);
+
+      const category = keep
+        ? name
+        : (Object.keys(lists).find((key) => findIn(key, subcategory)) ?? name);
+
+      itemsByCategory[category] = [
+        ...(itemsByCategory[category] ?? []),
+        { ...item, subcategory: findIn(category, subcategory) },
+      ];
+    }
+
+    invoiceData.categories = Object.entries(itemsByCategory).map(
+      ([name, items]) => ({ name, items }),
+    );
 
     // Generate a unique file name for the image
     // using a random UUID and the content type of the image
@@ -265,7 +260,7 @@ Deno.serve(async (req) => {
       .from('invoices')
       .upload(fileName, fileBlob, {
         metadata: {
-          extracted_json: JSON.stringify(extractedJson),
+          extracted_json: JSON.stringify(invoiceData),
         },
       });
 
@@ -286,8 +281,8 @@ Deno.serve(async (req) => {
     // Return the extracted JSON and storage data
     return new Response(
       JSON.stringify({
-        invoiceData: extractedJson,
-        storageData: storageData,
+        invoiceData,
+        storageData,
       }),
       {
         headers: { 'Content-Type': 'application/json' },
