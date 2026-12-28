@@ -5,10 +5,12 @@ import { supabase } from '@/lib/supabase';
 import type { Tables } from '@/lib/types/supabase.database';
 import { useAuth } from '@/providers/AuthProvider';
 import { Fragment, useEffect, useMemo, useState } from 'react';
-import { ScrollView, Text, View } from 'react-native';
+import { Pressable, ScrollView, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import HeadlineText from '@/components/HeadlineText';
 import { router } from 'expo-router';
+import CaretIcon from '@/svg/icons/CaretIcon';
+import IconSize from '@/svg/enums/IconSize';
 import CategoryIconMap from '@/constants/CategoryIconMap';
 import capitalizeFirstLetter from '@/helpers/capitalizeFirstLetter';
 import CategoryColorMap, {
@@ -20,6 +22,7 @@ export default function DashboardPage() {
 
   const { profile } = useAuth();
 
+  const [openCategory, setOpenCategory] = useState<string>();
   const [invoices, setInvoices] = useState<Tables<'invoices'>[]>([]);
 
   useEffect(() => {
@@ -54,7 +57,7 @@ export default function DashboardPage() {
         if (existingCategory) {
           existingCategory.items.push(...category.items);
         } else {
-          acc.push(category);
+          acc.push({ ...category, items: [...category.items] });
         }
       });
 
@@ -116,12 +119,17 @@ export default function DashboardPage() {
       >
         {formattedCategories.map((category) => (
           <Fragment key={category.name}>
-            <View
+            <Pressable
               style={{
                 flexDirection: 'row',
                 alignItems: 'center',
                 marginBottom: 10,
               }}
+              onPress={() =>
+                setOpenCategory(
+                  openCategory === category.type ? undefined : category.type,
+                )
+              }
             >
               <View
                 style={{
@@ -134,21 +142,20 @@ export default function DashboardPage() {
                   CategoryIconMap[Category.Other]}
               </View>
 
-              <Text
-                style={{
-                  fontSize: 20,
-                  fontWeight: 'bold',
-                  marginLeft: 12,
-                }}
-              >
-                {category.name}
-              </Text>
+              <View style={{ flex: 1, marginLeft: 12 }}>
+                <Text style={{ fontSize: 20, fontWeight: 'bold' }}>
+                  {category.name}
+                </Text>
+                <Text style={{ color: '#666F76' }}>
+                  Products: {category.items.length}
+                </Text>
+              </View>
 
               <Text
                 style={{
                   fontSize: 20,
                   fontWeight: 'bold',
-                  marginLeft: 'auto',
+                  marginRight: 8,
                 }}
               >
                 {formattedCategories
@@ -156,7 +163,13 @@ export default function DashboardPage() {
                   ?.total.toFixed(2)}
                 €
               </Text>
-            </View>
+
+              <CaretIcon
+                size={IconSize.SM}
+                color="#666F76"
+                rotate={openCategory === category.type ? 90 : -90}
+              />
+            </Pressable>
 
             {Object.entries(category.subcategories).map(([name, total]) => (
               <View
@@ -172,6 +185,28 @@ export default function DashboardPage() {
                 <Text style={{ fontSize: 16 }}>{total.toFixed(2)}€</Text>
               </View>
             ))}
+
+            {openCategory === category.type &&
+              category.items.map((item, index) => (
+                <View
+                  key={index}
+                  style={{
+                    flexDirection: 'row',
+                    justifyContent: 'space-between',
+                    gap: 12,
+                    marginLeft: 60,
+                    marginBottom: 10,
+                  }}
+                >
+                  <Text style={{ flex: 1, color: '#666F76' }}>
+                    {capitalizeFirstLetter(item.title || '')}
+                    {item.subcategory && ` (${item.subcategory})`}
+                  </Text>
+                  <Text style={{ color: '#666F76' }}>
+                    {(item.total_price || 0).toFixed(2)}€
+                  </Text>
+                </View>
+              ))}
           </Fragment>
         ))}
       </ScrollView>
