@@ -80,6 +80,10 @@ export default function CategoryItem({
             paddingBottom: 16,
           }}
         >
+          <BodyText style={styles.hint}>
+            Tap a product to change its category
+          </BodyText>
+
           {items.map((item, index) => (
             <View key={index}>
               <Pressable
@@ -179,6 +183,10 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     paddingTop: 8,
+  },
+  hint: {
+    color: '#9BA2AA',
+    fontSize: 12,
   },
   itemText: {
     color: '#D0D5DD',
