@@ -198,6 +198,19 @@ export default function AddInvoicePage() {
 
             setSaving(true);
 
+            // Without this the form stays locked when the server does not answer
+            const controller = new AbortController();
+            const timeout = setTimeout(() => {
+              controller.abort();
+              setSaving(false);
+
+              Toast.show({
+                type: 'error',
+                text1: 'No answer from the server',
+                text2: 'Check the Dashboard, then try again',
+              });
+            }, 15000);
+
             supabase
               .from('invoices')
               .insert({
@@ -209,7 +222,13 @@ export default function AddInvoicePage() {
                 picture_id: detectedPayload?.storageData.id,
                 original_data: detectedPayload?.invoiceData,
               })
+              .abortSignal(controller.signal)
               .then(({ error }) => {
+                if (controller.signal.aborted) {
+                  return;
+                }
+
+                clearTimeout(timeout);
                 setSaving(false);
 
                 if (error) {

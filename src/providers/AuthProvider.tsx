@@ -28,20 +28,26 @@ export default function AuthProvider({ children }: PropsWithChildren) {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    supabase.auth.onAuthStateChange(async (_event, session) => {
-      if (session) {
-        const { data } = await supabase
-          .from('profiles')
-          .select('*')
-          .eq('id', session.user.id)
-          .single();
+    supabase.auth.onAuthStateChange((_event, session) => {
+      // Supabase calls made directly in this callback block all later requests,
+      // so the profile is loaded after the callback has finished
+      setTimeout(async () => {
+        if (session) {
+          const { data } = await supabase
+            .from('profiles')
+            .select('*')
+            .eq('id', session.user.id)
+            .single();
 
-        setProfile(data);
-      }
+          if (data) {
+            setProfile(data);
+          }
+        }
 
-      setSession(session);
+        setSession(session);
 
-      setLoading(false);
+        setLoading(false);
+      }, 0);
     });
 
     supabase.auth.getSession();
