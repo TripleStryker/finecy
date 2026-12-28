@@ -39,7 +39,9 @@ const formatInvoiceDateAndTimeToDateObject = (
   // invoice_date is in format DD.MM.YYYY
   const [day, month, year] = invoice_date.split('.');
 
-  const isoString = `${year}-${month}-${day}T${invoice_time}`;
+  const fullYear = year?.length === 2 ? `20${year}` : year;
+
+  const isoString = `${fullYear}-${month}-${day}T${invoice_time}`;
 
   return new Date(isoString);
 };
