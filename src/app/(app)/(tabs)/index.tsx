@@ -1,4 +1,5 @@
 import type { CategoryGroup } from '@/types/Invoice';
+import type Invoice from '@/types/Invoice';
 import Category from '@/enums/Category';
 import { supabase } from '@/lib/supabase';
 import type { Tables } from '@/lib/types/supabase.database';
@@ -77,6 +78,10 @@ export default function DashboardPage() {
     return formatted;
   }, [invoices]);
 
+  const totalSpent = invoices.reduce((acc, invoice) => {
+    return acc + ((invoice.original_data as Invoice | null)?.total || 0);
+  }, 0);
+
   return (
     <View
       style={{
@@ -88,6 +93,9 @@ export default function DashboardPage() {
     >
       <View style={{ padding: 20 }}>
         <HeadlineText>Dashboard</HeadlineText>
+        <Text style={{ fontSize: 20, fontWeight: 'bold', marginTop: 12 }}>
+          Total spent: {totalSpent.toFixed(2)}€
+        </Text>
       </View>
 
       <View
