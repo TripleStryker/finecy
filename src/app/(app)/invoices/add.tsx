@@ -125,6 +125,21 @@ export default function AddInvoicePage() {
               return;
             }
 
+            const dateTime = formatInvoiceDateAndTimeToDateObject(
+              invoice.invoice_date!,
+              invoice.invoice_time!,
+            );
+
+            if (isNaN(dateTime.getTime())) {
+              Toast.show({
+                type: 'error',
+                text1: 'Error saving invoice',
+                text2: 'Date or time is not valid',
+              });
+
+              return;
+            }
+
             console.log('Saving invoice', invoice);
 
             setSaving(true);
@@ -135,10 +150,7 @@ export default function AddInvoicePage() {
                 user_id: profile.id,
                 name: invoice.name as string,
                 note: invoice.note,
-                date_time: formatInvoiceDateAndTimeToDateObject(
-                  invoice.invoice_date!,
-                  invoice.invoice_time!,
-                ).toISOString(),
+                date_time: dateTime.toISOString(),
                 categories: invoice.categories,
                 picture_id: detectedPayload?.storageData.id,
                 original_data: detectedPayload?.invoiceData,
