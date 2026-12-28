@@ -210,6 +210,8 @@ export default function CategoryPicker({
                 value={title}
                 onChangeText={setTitle}
                 onSubmitEditing={saveTitle}
+                multiline
+                submitBehavior="blurAndSubmit"
                 style={[styles.title, { paddingVertical: 4 }]}
                 placeholder="Product name"
                 placeholderTextColor="#666F76"
