@@ -25,7 +25,7 @@ Extract the following fields from the provided invoice image and return them in 
 invoice_number, invoice_date, invoice_time, seller (an object with: name, registration_number, vat_number, address, phone, email, website, store), categories (a list of objects with: name, items). \
 Each category object must have: \
 - "name" (one of: food, transport, other, health, shopping, leisure) \
-- "items" (a list of objects with: title, quantity, unit_type, unit_price, total_price, discount) \
+- "items" (a list of objects with: title, quantity, unit_type, unit_price, total_price, discount, subcategory) \
 The "unit_type" field specifies the measurement unit (e.g., "kg", "tk", etc.). \
 Group the extracted items under the correct category. If you cannot confidently assign an item to a category, group it under the "other" category. \
 Also extract: discounts (a list of objects with: description, amount), total, currency, and payment (an object with: method, card_type, masked_pan). \
@@ -63,6 +63,7 @@ const defaultSubcategories: Record<string, string[]> = {
   shopping: [
     'Household',
     'Cleaning products',
+    'Packaging',
     'Clothes',
     'Electronics',
     'Tools',
@@ -87,8 +88,9 @@ const getOwnSubcategories = (own?: OwnCategories) =>
 const getSubcategoriesPrompt = (own?: OwnCategories) => {
   const ownSubcategories = getOwnSubcategories(own);
 
-  let text = ` Also add a "subcategory" field to every item, chosen from the list of its category: ${JSON.stringify(defaultSubcategories)}. \
-Choose the category whose list fits the item best. If no subcategory fits, omit it. Do not invent new names.`;
+  let text = ` Every item must have a "subcategory" with one name from these lists, grouped by category: ${JSON.stringify(defaultSubcategories)}. \
+Choose the subcategory that describes the product, for example petrol is Fuel, washing powder is Cleaning products and pet food is Pets, and put the item in the category that contains it. \
+If nothing fits, use "none" as the subcategory. Never omit "subcategory".`;
 
   if (Object.keys(ownSubcategories).length > 0) {
     text += ` The user has added these subcategories: ${JSON.stringify(ownSubcategories)}. \
@@ -139,6 +141,7 @@ Deno.serve(async (req) => {
     // Ask OpenAI to extract data from the image
     const visionResponse = await openai.chat.completions.create({
       model: 'gpt-4.1-mini',
+      temperature: 0,
       messages: [
         {
           role: 'system',
@@ -206,29 +209,40 @@ Deno.serve(async (req) => {
       );
     }
 
-    // Remove subcategories that are not in the lists
-    for (const category of extractedJson.categories ?? []) {
-      for (const item of category.items ?? []) {
-        const allowed = [
-          ...(defaultSubcategories[category.name] ?? []),
-          ...(own?.subcategories[category.name] ?? []),
-        ];
-
-        if (!allowed.includes(item.subcategory)) {
-          delete item.subcategory;
-        }
-      }
-    }
-
-    // The model may return the same category twice, so merge them
+    // Check the subcategories and merge categories that the model returned twice
     if (extractedJson.categories) {
+      const lists = { ...defaultSubcategories };
+
+      for (const [name, names] of Object.entries(own?.subcategories ?? {})) {
+        lists[name] = [...(lists[name] ?? []), ...names];
+      }
+
+      const findIn = (category: string, subcategory: string) =>
+        lists[category]?.find(
+          (name) => name.toLowerCase() === subcategory.toLowerCase(),
+        );
+
       const itemsByCategory: Record<string, unknown[]> = {};
 
       for (const { name, items } of extractedJson.categories) {
-        itemsByCategory[name] = [
-          ...(itemsByCategory[name] ?? []),
-          ...(items ?? []),
-        ];
+        for (const item of items ?? []) {
+          const subcategory = String(item.subcategory ?? '');
+
+          // If the subcategory belongs to another category, the item is moved there,
+          // except from the user's own categories
+          const keep =
+            own?.categories.includes(name) || findIn(name, subcategory);
+
+          const category = keep
+            ? name
+            : (Object.keys(lists).find((key) => findIn(key, subcategory)) ??
+              name);
+
+          itemsByCategory[category] = [
+            ...(itemsByCategory[category] ?? []),
+            { ...item, subcategory: findIn(category, subcategory) },
+          ];
+        }
       }
 
       extractedJson.categories = Object.entries(itemsByCategory).map(
