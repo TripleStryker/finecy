@@ -2,6 +2,8 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { router } from 'expo-router';
 import { storage } from '@/lib/storage';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useIsFocused } from '@react-navigation/native';
+import { StatusBar } from 'expo-status-bar';
 import { CameraView, useCameraPermissions } from 'expo-camera';
 import { useRef, useState } from 'react';
 import Loader from '@/components/Loader';
@@ -16,6 +18,8 @@ import type InvoiceInfoExtractorPayload from '@/types/InvoiceInfoExtractorPayloa
 
 export default function ScanInvoicePage() {
   const insets = useSafeAreaInsets();
+
+  const isFocused = useIsFocused();
 
   const cameraRef = useRef<CameraView>(null);
 
@@ -157,6 +161,8 @@ export default function ScanInvoicePage() {
 
   return (
     <>
+      {isFocused && <StatusBar style="light" />}
+
       <View style={{ flex: 1 }}>
         <View style={{ flex: 1, backgroundColor: '#1B2128' }}>
           <CameraView
