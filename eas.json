@@ -21,12 +21,14 @@
     "preview": {
       "env": {
         "APP_VARIANT": "production",
-        "NODE_ENV": "production"
+        "EXPO_PUBLIC_SUPABASE_URL": "https://fijjslwzrjnrthiwcynb.supabase.co",
+        "EXPO_PUBLIC_SUPABASE_ANON_KEY": "sb_publishable_TDQRAiMpJYGT_isO8sZDvA_FrjZB0x7"
       },
       "channel": "preview",
       "environment": "preview",
       "distribution": "internal",
       "android": {
+        "image": "sdk-52",
         "buildType": "apk",
         "gradleCommand": ":app:assembleRelease"
       }
