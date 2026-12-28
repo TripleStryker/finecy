@@ -31,7 +31,10 @@ Group the extracted items under the correct category. If you cannot confidently 
 Also extract: discounts (a list of objects with: description, amount), total, currency, and payment (an object with: method, card_type, masked_pan). \
 All numeric fields (quantity, unit_price, total_price, discount.amount, total) must be returned as numbers, not strings. \
 The "currency" field must always be returned as a valid ISO 4217 currency code (e.g., "EUR"). \
-The "invoice_date" must be returned in the DD.MM.YYYY format. \
+The "invoice_date" must be returned in the DD.MM.YYYY format and "invoice_time" in the 24-hour HH:MM format. \
+The seller is the shop that issued the receipt, not the buyer. \
+The "unit_price" and "total_price" of items must include VAT. \
+Do not return summary lines such as "Kokku" as items. \
 If a field cannot be confidently extracted or is missing, omit the entire key from the JSON output. \
 Do not include empty strings, null values, or placeholders. \
 Return only the raw JSON without any markdown, code fences, explanations, or extra text.`;
