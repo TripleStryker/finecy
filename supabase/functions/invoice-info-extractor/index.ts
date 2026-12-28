@@ -45,13 +45,56 @@ type OwnCategories = {
   subcategories: Record<string, string[]>;
 };
 
-// Added to the prompt only when the user has own categories or subcategories
-const getOwnCategoriesPrompt = ({ categories, subcategories }: OwnCategories) =>
-  ` The user has also created these category names: ${JSON.stringify(categories)}. \
-Use them as category "name" values, written exactly the same, when they fit an item better than the default categories. \
-The user's subcategories by category: ${JSON.stringify(subcategories)}. \
-If an item clearly fits a subcategory of its category, add a "subcategory" field to the item with exactly that name. \
-Otherwise omit "subcategory". Do not invent new names.`;
+// Subcategories the model can use even if the user has not created any
+const defaultSubcategories: Record<string, string[]> = {
+  food: [
+    'Vegetables',
+    'Fruit',
+    'Meat and fish',
+    'Dairy',
+    'Bread',
+    'Dry goods',
+    'Ready meals',
+    'Sweets and snacks',
+    'Drinks',
+    'Alcohol',
+  ],
+  transport: ['Fuel', 'Car parts', 'Parking', 'Public transport'],
+  shopping: ['Household', 'Clothes', 'Electronics', 'Tools', 'Garden'],
+  health: ['Medicine', 'Hygiene', 'Cosmetics'],
+  leisure: ['Restaurants', 'Events', 'Hobbies', 'Books'],
+  other: ['Pets', 'Services', 'Deposit'],
+};
+
+// Names that the user has added to the default subcategories
+const getOwnSubcategories = (own?: OwnCategories) =>
+  Object.fromEntries(
+    Object.entries(own?.subcategories ?? {})
+      .map(([category, names]) => [
+        category,
+        names.filter((name) => !defaultSubcategories[category]?.includes(name)),
+      ])
+      .filter(([, names]) => names.length > 0),
+  ) as Record<string, string[]>;
+
+const getSubcategoriesPrompt = (own?: OwnCategories) => {
+  const ownSubcategories = getOwnSubcategories(own);
+
+  let text = ` Also add a "subcategory" field to every item, chosen from the list of its category: ${JSON.stringify(defaultSubcategories)}. \
+Choose the category whose list fits the item best. If no subcategory fits, omit it. Do not invent new names.`;
+
+  if (Object.keys(ownSubcategories).length > 0) {
+    text += ` The user has added these subcategories: ${JSON.stringify(ownSubcategories)}. \
+When one of them fits an item, use it instead of a listed one, written exactly the same.`;
+  }
+
+  if (own?.categories.length) {
+    text += ` The user has also created these category names: ${JSON.stringify(own.categories)}. \
+Use them as category "name" values, written exactly the same, when they fit an item better than the default categories.`;
+  }
+
+  return text;
+};
 
 // This function is deployed as a Deno Edge Function
 // and is triggered by a POST request with a base64 encoded webp image in the body,
@@ -92,7 +135,7 @@ Deno.serve(async (req) => {
       messages: [
         {
           role: 'system',
-          content: own ? prompt + getOwnCategoriesPrompt(own) : prompt,
+          content: prompt + getSubcategoriesPrompt(own),
         },
         {
           role: 'user',
@@ -156,13 +199,34 @@ Deno.serve(async (req) => {
       );
     }
 
-    // Remove subcategories that the user does not have
+    // Remove subcategories that are not in the lists
     for (const category of extractedJson.categories ?? []) {
       for (const item of category.items ?? []) {
-        if (!own?.subcategories[category.name]?.includes(item.subcategory)) {
+        const allowed = [
+          ...(defaultSubcategories[category.name] ?? []),
+          ...(own?.subcategories[category.name] ?? []),
+        ];
+
+        if (!allowed.includes(item.subcategory)) {
           delete item.subcategory;
         }
       }
+    }
+
+    // The model may return the same category twice, so merge them
+    if (extractedJson.categories) {
+      const itemsByCategory: Record<string, unknown[]> = {};
+
+      for (const { name, items } of extractedJson.categories) {
+        itemsByCategory[name] = [
+          ...(itemsByCategory[name] ?? []),
+          ...(items ?? []),
+        ];
+      }
+
+      extractedJson.categories = Object.entries(itemsByCategory).map(
+        ([name, items]) => ({ name, items }),
+      );
     }
 
     // Generate a unique file name for the image

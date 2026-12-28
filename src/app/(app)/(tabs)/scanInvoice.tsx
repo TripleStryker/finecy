@@ -170,6 +170,17 @@ export default function ScanInvoicePage() {
 
     storage.set('detectedInvoicePayload', data);
 
+    // Subcategories chosen by the AI are added to the user's list
+    data.invoiceData.categories?.forEach(({ name, items }) => {
+      items.forEach(({ subcategory }) => {
+        if (subcategory && !subcategories[name]?.includes(subcategory)) {
+          subcategories[name] = [...(subcategories[name] || []), subcategory];
+        }
+      });
+    });
+
+    storage.set('subcategories', subcategories);
+
     router.push('/invoices/add');
   };
 
