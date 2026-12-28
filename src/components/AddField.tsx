@@ -6,9 +6,14 @@ import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 type AddFieldProps = {
   placeholder: string;
   onAdd: (title: string) => void;
+  autoFocus?: boolean;
 };
 
-export default function AddField({ placeholder, onAdd }: AddFieldProps) {
+export default function AddField({
+  placeholder,
+  onAdd,
+  autoFocus,
+}: AddFieldProps) {
   const [title, setTitle] = useState('');
 
   const add = () => {
@@ -30,6 +35,7 @@ export default function AddField({ placeholder, onAdd }: AddFieldProps) {
         placeholder={placeholder}
         placeholderTextColor="#666F76"
         maxLength={20}
+        autoFocus={autoFocus}
         returnKeyType="done"
       />
 

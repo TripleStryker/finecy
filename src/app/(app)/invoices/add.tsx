@@ -27,6 +27,7 @@ import type { Item } from '@/types/Invoice';
 import Category from '@/enums/Category';
 import type InvoiceInfoExtractorPayload from '@/types/InvoiceInfoExtractorPayload';
 import CategoryItem from '@/components/CategoryItem';
+import CategoryPicker from '@/components/CategoryPicker';
 import Fonts from '@/constants/Fonts';
 
 type Transaction = Invoice & {
@@ -93,26 +94,26 @@ export default function AddInvoicePage() {
 
   const { profile } = useAuth();
 
-  const changeCategory = (item: Item, from: string, to: string) => {
-    if (from === to) {
-      return;
-    }
+  const [selected, setSelected] = useState<{ item: Item; category: string }>();
+
+  const changeCategory = (item: Item, to: string, subcategory?: string) => {
+    const updated = { ...item, subcategory };
 
     setInvoice((prev) => {
       const categories = (prev.categories || []).map((category) => ({
         ...category,
-        items: category.items.filter((i) => i !== item),
+        items:
+          category.name === to
+            ? category.items.map((i) => (i === item ? updated : i))
+            : category.items.filter((i) => i !== item),
       }));
 
       const target = categories.find((category) => category.name === to);
 
-      if (target) {
-        target.items.push({ ...item, subcategory: undefined });
-      } else {
-        categories.push({
-          name: to,
-          items: [{ ...item, subcategory: undefined }],
-        });
+      if (!target) {
+        categories.push({ name: to, items: [updated] });
+      } else if (!target.items.includes(updated)) {
+        target.items.push(updated);
       }
 
       return {
@@ -122,22 +123,21 @@ export default function AddInvoicePage() {
     });
   };
 
-  const deleteCategory = (name: string) => {
-    invoice.categories
-      ?.find((category) => category.name === name)
-      ?.items.forEach((item) => changeCategory(item, name, Category.Other));
-  };
+  // Products that used the deleted category go to Other
+  const handleDelete = (name: string, subcategory?: string) => {
+    const items =
+      invoice.categories
+        ?.find((category) => category.name === name)
+        ?.items.filter((i) => !subcategory || i.subcategory === subcategory) ||
+      [];
 
-  const changeSubcategory = (item: Item, subcategory?: string) => {
-    setInvoice((prev) => ({
-      ...prev,
-      categories: prev.categories?.map((category) => ({
-        ...category,
-        items: category.items.map((i) =>
-          i === item ? { ...i, subcategory } : i,
-        ),
-      })),
-    }));
+    items.forEach((item) =>
+      changeCategory(item, subcategory ? name : Category.Other),
+    );
+
+    if (selected && items.includes(selected.item)) {
+      setSelected(undefined);
+    }
   };
 
   return (
@@ -298,16 +298,24 @@ export default function AddInvoicePage() {
             paddingVertical: 8,
           }}
         >
+          <BodyText
+            style={{
+              color: '#9BA2AA',
+              paddingHorizontal: 24,
+              paddingBottom: 8,
+            }}
+          >
+            Tap a product to change its category
+          </BodyText>
+
           {invoice.categories?.map((category) => (
             <CategoryItem
               key={category.name}
               name={category.name}
               items={category.items}
-              onChangeCategory={(item, to) =>
-                changeCategory(item, category.name, to)
+              onSelectItem={(item) =>
+                setSelected({ item, category: category.name })
               }
-              onChangeSubcategory={changeSubcategory}
-              onDeleteCategory={deleteCategory}
             />
           ))}
         </View>
@@ -339,6 +347,19 @@ export default function AddInvoicePage() {
           </View>
         </View>
       </ScrollView>
+
+      {selected && (
+        <CategoryPicker
+          item={selected.item}
+          current={selected.category}
+          onSelect={(category, subcategory) => {
+            changeCategory(selected.item, category, subcategory);
+            setSelected(undefined);
+          }}
+          onDelete={handleDelete}
+          onClose={() => setSelected(undefined)}
+        />
+      )}
 
       {datePickerVisible && (
         <Modal
