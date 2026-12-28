@@ -4,7 +4,7 @@ import CaretIcon from '@/svg/icons/CaretIcon';
 import AddField from '@/components/AddField';
 import BodyText from '@/components/BodyText';
 import { useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Alert, Pressable, StyleSheet, View } from 'react-native';
 import type { CategoryGroup, Item } from '@/types/Invoice';
 import CategoryIconMap from '@/constants/CategoryIconMap';
 import Fonts from '@/constants/Fonts';
@@ -81,6 +81,38 @@ export default function CategoryItem({
 
     setSelectedItem(null);
     onChangeSubcategory(item, existing || title);
+  };
+
+  const confirmDelete = (title: string, onDelete: () => void) => {
+    Alert.alert(`Delete "${title}"?`, 'Saved receipts will not change.', [
+      { text: 'Cancel', style: 'cancel' },
+      {
+        text: 'Delete',
+        style: 'destructive',
+        onPress: () => {
+          onDelete();
+          setSelectedItem(null);
+        },
+      },
+    ]);
+  };
+
+  const deleteCategory = (title: string) => {
+    storage.set(
+      'customCategories',
+      JSON.stringify(customCategories.filter((c) => c !== title)),
+    );
+    storage.set('subcategories', {
+      ...subcategoriesByCategory,
+      [title]: [],
+    });
+  };
+
+  const deleteSubcategory = (title: string) => {
+    storage.set('subcategories', {
+      ...subcategoriesByCategory,
+      [name]: subcategories.filter((s) => s !== title),
+    });
   };
 
   return (
@@ -192,6 +224,13 @@ export default function CategoryItem({
                       key={category}
                       style={styles.category}
                       onPress={() => selectCategory(item, category)}
+                      onLongPress={() => {
+                        if (customCategories.includes(category)) {
+                          confirmDelete(category, () =>
+                            deleteCategory(category),
+                          );
+                        }
+                      }}
                     >
                       <View
                         style={[
@@ -232,6 +271,11 @@ export default function CategoryItem({
                           },
                         ]}
                         onPress={() => selectSubcategory(item, subcategory)}
+                        onLongPress={() =>
+                          confirmDelete(subcategory, () =>
+                            deleteSubcategory(subcategory),
+                          )
+                        }
                       >
                         <BodyText style={styles.itemText}>
                           {subcategory}
@@ -244,6 +288,13 @@ export default function CategoryItem({
                     placeholder="New subcategory"
                     onAdd={(title) => addSubcategory(item, title)}
                   />
+
+                  {(customCategories.length > 0 ||
+                    subcategories.length > 0) && (
+                    <BodyText style={styles.hint}>
+                      Hold your own category or subcategory to delete it
+                    </BodyText>
+                  )}
                 </View>
               )}
             </View>
