@@ -31,6 +31,12 @@ const getMonth = (invoice: Tables<'invoices'>) => {
   return `${year}-${month}`;
 };
 
+const getDate = (invoice: Tables<'invoices'>) =>
+  new Date(invoice.date_time || invoice.created_at).toLocaleDateString('en-GB');
+
+const getTotal = (invoice: Tables<'invoices'>) =>
+  (invoice.original_data as Invoice | null)?.total || 0;
+
 export default function OverviewPage() {
   const insets = useSafeAreaInsets();
 
@@ -68,10 +74,7 @@ export default function OverviewPage() {
 
   const monthInvoices = invoices.filter((i) => getMonth(i) === month);
 
-  const total = monthInvoices.reduce(
-    (acc, i) => acc + ((i.original_data as Invoice | null)?.total || 0),
-    0,
-  );
+  const total = monthInvoices.reduce((acc, i) => acc + getTotal(i), 0);
 
   const totals: Record<string, number> = {};
 
@@ -112,7 +115,7 @@ export default function OverviewPage() {
   const confirmDelete = (invoice: Tables<'invoices'>) =>
     Alert.alert(
       `Delete "${invoice.name}"?`,
-      'The receipt and its products will be deleted. This cannot be undone.',
+      `${getDate(invoice)}, ${getTotal(invoice).toFixed(2)}€. This cannot be undone.`,
       [
         { text: 'Cancel', style: 'cancel' },
         {
@@ -199,19 +202,10 @@ export default function OverviewPage() {
               <View key={invoice.id} style={[styles.row, { gap: 12 }]}>
                 <View style={{ flex: 1 }}>
                   <Text style={styles.text}>{invoice.name}</Text>
-                  <Text style={{ color: '#666F76' }}>
-                    {new Date(
-                      invoice.date_time || invoice.created_at,
-                    ).toLocaleDateString('en-GB')}
-                  </Text>
+                  <Text style={{ color: '#666F76' }}>{getDate(invoice)}</Text>
                 </View>
 
-                <Text style={styles.text}>
-                  {(
-                    (invoice.original_data as Invoice | null)?.total || 0
-                  ).toFixed(2)}
-                  €
-                </Text>
+                <Text style={styles.text}>{getTotal(invoice).toFixed(2)}€</Text>
 
                 <Pressable
                   style={{ paddingVertical: 12 }}
