@@ -24,7 +24,6 @@ import DateTimePicker, { useDefaultStyles } from 'react-native-ui-datepicker';
 import { Toast } from 'toastify-react-native';
 import type Invoice from '@/types/Invoice';
 import type { Item } from '@/types/Invoice';
-import type Category from '@/enums/Category';
 import type InvoiceInfoExtractorPayload from '@/types/InvoiceInfoExtractorPayload';
 import CategoryItem from '@/components/CategoryItem';
 import Fonts from '@/constants/Fonts';
@@ -93,7 +92,7 @@ export default function AddInvoicePage() {
 
   const { profile } = useAuth();
 
-  const changeCategory = (item: Item, from: Category, to: Category) => {
+  const changeCategory = (item: Item, from: string, to: string) => {
     if (from === to) {
       return;
     }
@@ -214,7 +213,10 @@ export default function AddInvoicePage() {
         </Pressable>
       </View>
 
-      <ScrollView contentContainerStyle={{ paddingBottom: insets.bottom }}>
+      <ScrollView
+        contentContainerStyle={{ paddingBottom: insets.bottom }}
+        keyboardShouldPersistTaps="handled"
+      >
         <View style={styles.fieldContainer}>
           <TextInput
             value={invoice.name}

@@ -5,13 +5,15 @@ import { supabase } from '@/lib/supabase';
 import type { Tables } from '@/lib/types/supabase.database';
 import { useAuth } from '@/providers/AuthProvider';
 import { Fragment, useEffect, useMemo, useState } from 'react';
-import { Text, View } from 'react-native';
+import { ScrollView, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import HeadlineText from '@/components/HeadlineText';
 import { router } from 'expo-router';
 import CategoryIconMap from '@/constants/CategoryIconMap';
 import capitalizeFirstLetter from '@/helpers/capitalizeFirstLetter';
-import CategoryColorMap from '@/constants/CategoryColorMap';
+import CategoryColorMap, {
+  CustomCategoryColor,
+} from '@/constants/CategoryColorMap';
 
 export default function DashboardPage() {
   const insets = useSafeAreaInsets();
@@ -67,9 +69,7 @@ export default function DashboardPage() {
       return {
         ...category,
         total,
-        color:
-          CategoryColorMap[category.name as Category] ||
-          CategoryColorMap[Category.Other],
+        color: CategoryColorMap[category.name] || CustomCategoryColor,
         name: capitalizeFirstLetter(category.name),
         type: category.name,
       };
@@ -98,12 +98,9 @@ export default function DashboardPage() {
         </Text>
       </View>
 
-      <View
-        style={{
-          flex: 1,
-          padding: 25,
-          marginVertical: 20,
-        }}
+      <ScrollView
+        style={{ flex: 1, marginVertical: 20 }}
+        contentContainerStyle={{ padding: 25 }}
       >
         {formattedCategories.map((category) => (
           <Fragment key={category.name}>
@@ -121,7 +118,8 @@ export default function DashboardPage() {
                   borderRadius: '50%',
                 }}
               >
-                {CategoryIconMap[category.type]}
+                {CategoryIconMap[category.type] ||
+                  CategoryIconMap[Category.Other]}
               </View>
 
               <Text
@@ -149,7 +147,7 @@ export default function DashboardPage() {
             </View>
           </Fragment>
         ))}
-      </View>
+      </ScrollView>
     </View>
   );
 }

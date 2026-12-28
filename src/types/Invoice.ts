@@ -1,5 +1,3 @@
-import type Category from '@/enums/Category';
-
 export type Seller = {
   name?: string;
   registration_number?: string;
@@ -21,7 +19,7 @@ export type Item = {
 };
 
 export type CategoryGroup = {
-  name: Category;
+  name: string;
   items: Item[];
 };
 

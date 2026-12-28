@@ -1,6 +1,8 @@
 import Category from '@/enums/Category';
 
-const CategoryColorMap: Record<Category, string> = {
+export const CustomCategoryColor = '#7A5AF8';
+
+const CategoryColorMap: Record<string, string> = {
   [Category.Food]: '#FF8902',
   [Category.Transport]: '#005CD4',
   [Category.Other]: '#666F76',

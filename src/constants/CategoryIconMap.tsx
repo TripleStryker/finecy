@@ -7,7 +7,7 @@ import HeartIcon from '@/svg/icons/HeartIcon';
 import CartIcon from '@/svg/icons/CartIcon';
 import SmileyIcon from '@/svg/icons/SmileyIcon';
 
-const CategoryIconMap: Record<Category, React.ReactNode> = {
+const CategoryIconMap: Record<string, React.ReactNode> = {
   [Category.Food]: <FoodIcon size={IconSize.MD} color="white" />,
   [Category.Transport]: <TransportIcon size={IconSize.MD} color="white" />,
   [Category.Other]: <FolderIcon size={IconSize.MD} color="white" />,

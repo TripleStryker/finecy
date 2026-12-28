@@ -3,15 +3,18 @@ import IconSize from '@/svg/enums/IconSize';
 import CaretIcon from '@/svg/icons/CaretIcon';
 import BodyText from '@/components/BodyText';
 import { useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 import type { CategoryGroup, Item } from '@/types/Invoice';
 import CategoryIconMap from '@/constants/CategoryIconMap';
 import Fonts from '@/constants/Fonts';
 import capitalizeFirstLetter from '@/helpers/capitalizeFirstLetter';
-import CategoryColorMap from '@/constants/CategoryColorMap';
+import CategoryColorMap, {
+  CustomCategoryColor,
+} from '@/constants/CategoryColorMap';
+import { storage } from '@/lib/storage';
 
 type CategoryItemProps = CategoryGroup & {
-  onChangeCategory: (item: Item, category: Category) => void;
+  onChangeCategory: (item: Item, category: string) => void;
 };
 
 export default function CategoryItem({
@@ -22,7 +25,41 @@ export default function CategoryItem({
   const [isOpen, setIsOpen] = useState(false);
   const [selectedItem, setSelectedItem] = useState<Item | null>(null);
 
-  const color = CategoryColorMap[name] || CategoryColorMap[Category.Other];
+  const [newCategory, setNewCategory] = useState('');
+
+  const color = CategoryColorMap[name] || CustomCategoryColor;
+
+  const customCategories =
+    storage.getObject<string[]>('customCategories') || [];
+
+  const allCategories = [...Object.keys(CategoryIconMap), ...customCategories];
+
+  const selectCategory = (item: Item, category: string) => {
+    setSelectedItem(null);
+    onChangeCategory(item, category);
+  };
+
+  const addCategory = (item: Item) => {
+    const title = newCategory.trim();
+
+    if (!title) {
+      return;
+    }
+
+    const existing = allCategories.find(
+      (category) => category.toLowerCase() === title.toLowerCase(),
+    );
+
+    if (!existing) {
+      storage.set(
+        'customCategories',
+        JSON.stringify([...customCategories, title]),
+      );
+    }
+
+    setNewCategory('');
+    selectCategory(item, existing || title);
+  };
 
   return (
     <View>
@@ -39,7 +76,7 @@ export default function CategoryItem({
           }}
         >
           <View style={[styles.icon, { backgroundColor: color }]}>
-            {CategoryIconMap[name as Category]}
+            {CategoryIconMap[name] || CategoryIconMap[Category.Other]}
           </View>
 
           <BodyText
@@ -124,23 +161,48 @@ export default function CategoryItem({
 
               {selectedItem === item && (
                 <View style={styles.categories}>
-                  {(Object.keys(CategoryIconMap) as Category[]).map(
-                    (category) => (
-                      <Pressable
-                        key={category}
+                  {allCategories.map((category) => (
+                    <Pressable
+                      key={category}
+                      style={styles.category}
+                      onPress={() => selectCategory(item, category)}
+                    >
+                      <View
                         style={[
                           styles.icon,
-                          { backgroundColor: CategoryColorMap[category] },
+                          {
+                            backgroundColor:
+                              CategoryColorMap[category] || CustomCategoryColor,
+                          },
                         ]}
-                        onPress={() => {
-                          setSelectedItem(null);
-                          onChangeCategory(item, category);
-                        }}
                       >
-                        {CategoryIconMap[category]}
-                      </Pressable>
-                    ),
-                  )}
+                        {CategoryIconMap[category] ||
+                          CategoryIconMap[Category.Other]}
+                      </View>
+
+                      <BodyText style={styles.hint}>
+                        {capitalizeFirstLetter(category)}
+                      </BodyText>
+                    </Pressable>
+                  ))}
+
+                  <TextInput
+                    value={newCategory}
+                    onChangeText={setNewCategory}
+                    onSubmitEditing={() => addCategory(item)}
+                    style={styles.newCategory}
+                    placeholder="New category"
+                    placeholderTextColor="#666F76"
+                    maxLength={20}
+                    returnKeyType="done"
+                  />
+
+                  <Pressable
+                    style={styles.addBtn}
+                    onPress={() => addCategory(item)}
+                  >
+                    <BodyText>Add</BodyText>
+                  </Pressable>
                 </View>
               )}
             </View>
@@ -181,8 +243,29 @@ const styles = StyleSheet.create({
   },
   categories: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
-    paddingTop: 8,
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    rowGap: 12,
+    paddingVertical: 12,
+  },
+  category: {
+    width: '33.33%',
+    alignItems: 'center',
+    gap: 4,
+  },
+  newCategory: {
+    flex: 1,
+    minWidth: '70%',
+    borderBottomWidth: 1,
+    borderBottomColor: '#343B42',
+    color: '#D0D5DD',
+    fontFamily: Fonts.Inter700,
+  },
+  addBtn: {
+    backgroundColor: '#5AA4FE',
+    borderRadius: 8,
+    paddingVertical: 8,
+    paddingHorizontal: 16,
   },
   hint: {
     color: '#9BA2AA',
