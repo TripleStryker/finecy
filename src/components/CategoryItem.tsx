@@ -140,7 +140,7 @@ export default function CategoryItem({
           }}
         >
           <BodyText style={styles.hint}>
-            Tap a product to change its category
+            Tap a product to change its category or subcategory
           </BodyText>
 
           {items.map((item, index) => (
