@@ -57,6 +57,8 @@ export default function ScanInvoicePage() {
       shutterSound: false,
     });
 
+    setTorchEnabled(false);
+
     if (!photo) {
       Toast.show({
         type: 'error',
