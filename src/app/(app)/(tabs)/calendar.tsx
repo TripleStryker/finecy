@@ -1,5 +1,5 @@
 import HeadlineText from '@/components/HeadlineText';
-import { View } from 'react-native';
+import { Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 export default function CalendarPage() {
@@ -16,6 +16,9 @@ export default function CalendarPage() {
     >
       <View style={{ padding: 20 }}>
         <HeadlineText>Calendar</HeadlineText>
+        <Text style={{ fontSize: 16, color: '#666F76', marginTop: 12 }}>
+          Coming soon: your receipts by date
+        </Text>
       </View>
     </View>
   );
