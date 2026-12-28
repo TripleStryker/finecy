@@ -68,10 +68,12 @@ export default function AddInvoicePage() {
 
     invoice_date:
       detectedPayload?.invoiceData.invoice_date ||
-      new Date().toLocaleDateString(),
-    invoice_time:
-      detectedPayload?.invoiceData.invoice_time ||
-      new Date().getTime().toString(),
+      new Date().toLocaleDateString('et-EE', {
+        day: '2-digit',
+        month: '2-digit',
+        year: 'numeric',
+      }),
+    invoice_time: detectedPayload?.invoiceData.invoice_time || '12:00',
 
     note: '',
 
