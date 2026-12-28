@@ -4,14 +4,23 @@ import CaretIcon from '@/svg/icons/CaretIcon';
 import BodyText from '@/components/BodyText';
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
-import type { CategoryGroup } from '@/types/Invoice';
+import type { CategoryGroup, Item } from '@/types/Invoice';
 import CategoryIconMap from '@/constants/CategoryIconMap';
 import Fonts from '@/constants/Fonts';
 import capitalizeFirstLetter from '@/helpers/capitalizeFirstLetter';
 import CategoryColorMap from '@/constants/CategoryColorMap';
 
-export default function CategoryItem({ name, items }: CategoryGroup) {
+type CategoryItemProps = CategoryGroup & {
+  onChangeCategory: (item: Item, category: Category) => void;
+};
+
+export default function CategoryItem({
+  name,
+  items,
+  onChangeCategory,
+}: CategoryItemProps) {
   const [isOpen, setIsOpen] = useState(false);
+  const [selectedItem, setSelectedItem] = useState<Item | null>(null);
 
   const color = CategoryColorMap[name] || CategoryColorMap[Category.Other];
 
@@ -72,33 +81,64 @@ export default function CategoryItem({ name, items }: CategoryGroup) {
           }}
         >
           {items.map((item, index) => (
-            <View style={styles.item} key={index}>
-              <View style={{ flex: 1 }}>
-                <BodyText style={styles.itemText}>
-                  {capitalizeFirstLetter(item.title || '')}
-                </BodyText>
-              </View>
-
-              <View
-                style={{
-                  width: 30,
-                  alignItems: 'flex-end',
-                }}
+            <View key={index}>
+              <Pressable
+                style={styles.item}
+                onPress={() =>
+                  setSelectedItem(selectedItem === item ? null : item)
+                }
               >
-                <BodyText style={styles.itemText}>
-                  {item.quantity}
-                  {item.unit_type}
-                </BodyText>
-              </View>
+                <View style={{ flex: 1 }}>
+                  <BodyText style={styles.itemText}>
+                    {capitalizeFirstLetter(item.title || '')}
+                  </BodyText>
+                </View>
 
-              <View
-                style={{
-                  width: 60,
-                  alignItems: 'flex-end',
-                }}
-              >
-                <BodyText style={styles.itemText}>{item.total_price}€</BodyText>
-              </View>
+                <View
+                  style={{
+                    width: 30,
+                    alignItems: 'flex-end',
+                  }}
+                >
+                  <BodyText style={styles.itemText}>
+                    {item.quantity}
+                    {item.unit_type}
+                  </BodyText>
+                </View>
+
+                <View
+                  style={{
+                    width: 60,
+                    alignItems: 'flex-end',
+                  }}
+                >
+                  <BodyText style={styles.itemText}>
+                    {item.total_price}€
+                  </BodyText>
+                </View>
+              </Pressable>
+
+              {selectedItem === item && (
+                <View style={styles.categories}>
+                  {(Object.keys(CategoryIconMap) as Category[]).map(
+                    (category) => (
+                      <Pressable
+                        key={category}
+                        style={[
+                          styles.icon,
+                          { backgroundColor: CategoryColorMap[category] },
+                        ]}
+                        onPress={() => {
+                          setSelectedItem(null);
+                          onChangeCategory(item, category);
+                        }}
+                      >
+                        {CategoryIconMap[category]}
+                      </Pressable>
+                    ),
+                  )}
+                </View>
+              )}
             </View>
           ))}
         </View>
@@ -134,6 +174,11 @@ const styles = StyleSheet.create({
 
     paddingVertical: 12,
     paddingHorizontal: 16,
+  },
+  categories: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    paddingTop: 8,
   },
   itemText: {
     color: '#D0D5DD',

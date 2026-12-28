@@ -23,6 +23,8 @@ import { StatusBar } from 'expo-status-bar';
 import DateTimePicker, { useDefaultStyles } from 'react-native-ui-datepicker';
 import { Toast } from 'toastify-react-native';
 import type Invoice from '@/types/Invoice';
+import type { Item } from '@/types/Invoice';
+import type Category from '@/enums/Category';
 import type InvoiceInfoExtractorPayload from '@/types/InvoiceInfoExtractorPayload';
 import CategoryItem from '@/components/CategoryItem';
 import Fonts from '@/constants/Fonts';
@@ -90,6 +92,32 @@ export default function AddInvoicePage() {
   const datetimePickerDefaultStyles = useDefaultStyles('dark');
 
   const { profile } = useAuth();
+
+  const changeCategory = (item: Item, from: Category, to: Category) => {
+    if (from === to) {
+      return;
+    }
+
+    setInvoice((prev) => {
+      const categories = (prev.categories || []).map((category) => ({
+        ...category,
+        items: category.items.filter((i) => i !== item),
+      }));
+
+      const target = categories.find((category) => category.name === to);
+
+      if (target) {
+        target.items.push(item);
+      } else {
+        categories.push({ name: to, items: [item] });
+      }
+
+      return {
+        ...prev,
+        categories: categories.filter((category) => category.items.length > 0),
+      };
+    });
+  };
 
   return (
     <View
@@ -246,11 +274,14 @@ export default function AddInvoicePage() {
             paddingVertical: 8,
           }}
         >
-          {invoice.categories?.map((category, index) => (
+          {invoice.categories?.map((category) => (
             <CategoryItem
-              key={index}
+              key={category.name}
               name={category.name}
               items={category.items}
+              onChangeCategory={(item, to) =>
+                changeCategory(item, category.name, to)
+              }
             />
           ))}
         </View>
