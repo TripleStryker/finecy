@@ -29,6 +29,7 @@ import type InvoiceInfoExtractorPayload from '@/types/InvoiceInfoExtractorPayloa
 import CategoryItem from '@/components/CategoryItem';
 import CategoryPicker from '@/components/CategoryPicker';
 import Fonts from '@/constants/Fonts';
+import moveItem from '@/helpers/moveItem';
 
 type Transaction = Invoice & {
   name?: string;
@@ -96,32 +97,11 @@ export default function AddInvoicePage() {
 
   const [selected, setSelected] = useState<{ item: Item; category: string }>();
 
-  const changeCategory = (item: Item, to: string, subcategory?: string) => {
-    const updated = { ...item, subcategory };
-
-    setInvoice((prev) => {
-      const categories = (prev.categories || []).map((category) => ({
-        ...category,
-        items:
-          category.name === to
-            ? category.items.map((i) => (i === item ? updated : i))
-            : category.items.filter((i) => i !== item),
-      }));
-
-      const target = categories.find((category) => category.name === to);
-
-      if (!target) {
-        categories.push({ name: to, items: [updated] });
-      } else if (!target.items.includes(updated)) {
-        target.items.push(updated);
-      }
-
-      return {
-        ...prev,
-        categories: categories.filter((category) => category.items.length > 0),
-      };
-    });
-  };
+  const changeCategory = (item: Item, to: string, subcategory?: string) =>
+    setInvoice((prev) => ({
+      ...prev,
+      categories: moveItem(prev.categories || [], item, to, subcategory),
+    }));
 
   // Changes all products of a deleted or moved category
   const changeItems = (

@@ -11,6 +11,7 @@ import { storage } from '@/lib/storage';
 import IconSize from '@/svg/enums/IconSize';
 import CloseIcon from '@/svg/icons/CloseIcon';
 import type { Item } from '@/types/Invoice';
+import { StatusBar } from 'expo-status-bar';
 import { useState } from 'react';
 import {
   Alert,
@@ -172,6 +173,8 @@ export default function CategoryPicker({
       statusBarTranslucent
       onRequestClose={close}
     >
+      <StatusBar style="light" />
+
       <View style={[styles.container, { paddingTop: insets.top }]}>
         <View style={styles.header}>
           <View style={{ flex: 1 }}>

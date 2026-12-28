@@ -1,4 +1,4 @@
-import type { CategoryGroup } from '@/types/Invoice';
+import type { CategoryGroup, Item } from '@/types/Invoice';
 import type Invoice from '@/types/Invoice';
 import Category from '@/enums/Category';
 import { supabase } from '@/lib/supabase';
@@ -13,6 +13,9 @@ import CaretIcon from '@/svg/icons/CaretIcon';
 import IconSize from '@/svg/enums/IconSize';
 import CategoryIconMap from '@/constants/CategoryIconMap';
 import capitalizeFirstLetter from '@/helpers/capitalizeFirstLetter';
+import moveItem from '@/helpers/moveItem';
+import CategoryPicker from '@/components/CategoryPicker';
+import { Toast } from 'toastify-react-native';
 import CategoryColorMap, {
   CustomCategoryColor,
 } from '@/constants/CategoryColorMap';
@@ -24,6 +27,7 @@ export default function DashboardPage() {
 
   const [openCategory, setOpenCategory] = useState<string>();
   const [invoices, setInvoices] = useState<Tables<'invoices'>[]>([]);
+  const [selected, setSelected] = useState<{ item: Item; category: string }>();
 
   useEffect(() => {
     if (!profile) {
@@ -48,6 +52,59 @@ export default function DashboardPage() {
         }
       });
   }, [profile]);
+
+  // Changes the category of the products in the saved receipts
+  const changeCategory = (
+    shouldChange: (item: Item, category: string) => boolean,
+    to: string,
+    getSubcategory: (item: Item) => string | undefined,
+  ) => {
+    invoices.forEach((invoice) => {
+      const before = invoice.categories as CategoryGroup[];
+
+      const items = before.flatMap(({ name, items }) =>
+        items.filter((item) => shouldChange(item, name)),
+      );
+
+      if (items.length === 0) {
+        return;
+      }
+
+      const setCategories = (categories: CategoryGroup[]) =>
+        setInvoices((prev) =>
+          prev.map((i) => (i.id === invoice.id ? { ...i, categories } : i)),
+        );
+
+      const categories = items.reduce(
+        (acc, item) => moveItem(acc, item, to, getSubcategory(item)),
+        before,
+      );
+
+      setCategories(categories);
+
+      // Without the select a blocked change would not return an error
+      supabase
+        .from('invoices')
+        .update({ categories })
+        .eq('id', invoice.id)
+        .select('id')
+        .single()
+        .then(({ error }) => {
+          if (error) {
+            console.error('Error changing category', error);
+            setCategories(before);
+
+            Toast.show({
+              type: 'error',
+              text1: 'Category was not changed',
+              text2: error.message,
+            });
+          }
+        });
+    });
+
+    setSelected(undefined);
+  };
 
   const formattedCategories = useMemo(() => {
     const merged = invoices.reduce((acc, invoice) => {
@@ -186,16 +243,25 @@ export default function DashboardPage() {
               </View>
             ))}
 
+            {openCategory === category.type && (
+              <Text
+                style={{ color: '#666F76', marginLeft: 60, marginBottom: 10 }}
+              >
+                Tap a product to change its category
+              </Text>
+            )}
+
             {openCategory === category.type &&
               category.items.map((item, index) => (
-                <View
+                <Pressable
                   key={index}
+                  onPress={() => setSelected({ item, category: category.type })}
                   style={{
                     flexDirection: 'row',
                     justifyContent: 'space-between',
                     gap: 12,
                     marginLeft: 60,
-                    marginBottom: 10,
+                    paddingVertical: 10,
                   }}
                 >
                   <Text style={{ flex: 1, color: '#666F76' }}>
@@ -205,11 +271,37 @@ export default function DashboardPage() {
                   <Text style={{ color: '#666F76' }}>
                     {(item.total_price || 0).toFixed(2)}€
                   </Text>
-                </View>
+                </Pressable>
               ))}
           </Fragment>
         ))}
       </ScrollView>
+
+      {selected && (
+        <CategoryPicker
+          item={selected.item}
+          current={selected.category}
+          onSelect={(to, subcategory) =>
+            changeCategory(
+              (item) => item === selected.item,
+              to,
+              () => subcategory,
+            )
+          }
+          // Deleting a name does not change saved receipts
+          onDelete={() => {}}
+          onMove={(to, name, subcategory) =>
+            changeCategory(
+              (item, category) =>
+                category === name &&
+                (!subcategory || item.subcategory === subcategory),
+              to,
+              (item) => item.subcategory || name,
+            )
+          }
+          onClose={() => setSelected(undefined)}
+        />
+      )}
     </View>
   );
 }
