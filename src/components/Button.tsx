@@ -1,86 +1,68 @@
-import { forwardRef } from 'react';
-import { Pressable, View, type TextStyle, type ViewStyle } from 'react-native';
 import BodyText from '@/components/BodyText';
-
-const borderWidth = 1 as const;
+import Fonts from '@/constants/Fonts';
+import { themed } from '@/constants/theme';
+import Ionicons from '@expo/vector-icons/Ionicons';
+import type { ComponentProps } from 'react';
+import { Pressable, type StyleProp, type ViewStyle } from 'react-native';
 
 type ButtonProps = {
   text: string;
-
-  color?: string;
-  borderColor?: string;
-  textColor?: string;
-
+  onPress: () => void;
+  /** Gold is for the one thing to do next on a page. Everything else is an outline. */
+  kind?: 'gold' | 'outline';
+  icon?: ComponentProps<typeof Ionicons>['name'];
   disabled?: boolean;
-
-  onPress?: () => void;
-
-  leftNode?: React.ReactNode;
-  rightNode?: React.ReactNode;
-
-  style?: ViewStyle;
-  textStyle?: TextStyle;
+  style?: StyleProp<ViewStyle>;
 };
 
-const Button = forwardRef<View, ButtonProps>(function Button(
-  {
-    text,
-    color = '#5AA4FE',
-    borderColor = color,
-    textColor = 'white',
-    onPress = () => console.log('Button pressed'),
-    leftNode,
-    rightNode,
-    style,
-  },
-  ref,
-) {
+export default function Button({
+  text,
+  onPress,
+  kind = 'gold',
+  icon,
+  disabled = false,
+  style,
+}: ButtonProps) {
+  const styles = useStyles();
+  const label = kind === 'gold' ? styles.goldText : styles.outlineText;
+
   return (
     <Pressable
-      ref={ref}
-      style={[
-        {
-          backgroundColor: color,
-          width: '100%',
-          height: 55 + borderWidth,
-          borderRadius: 100,
-
-          borderWidth,
-          borderColor,
-        },
+      accessibilityRole="button"
+      accessibilityState={{ disabled }}
+      disabled={disabled}
+      style={({ pressed }) => [
+        styles.button,
+        styles[kind],
+        pressed && { opacity: 0.8 },
+        disabled && { opacity: 0.4 },
         style,
       ]}
       onPress={onPress}
     >
-      <View
-        style={{
-          alignItems: 'center',
-          flex: 1,
-          flexDirection: 'row',
-          paddingHorizontal: 20,
-        }}
-      >
-        <View style={{ flex: 1 }}>{leftNode}</View>
-
-        <View style={{ flex: 5 }}>
-          <BodyText
-            style={{
-              color: textColor,
-              fontSize: 18,
-              textAlign: 'center',
-            }}
-            numberOfLines={1}
-          >
-            {text}
-          </BodyText>
-        </View>
-
-        <View style={{ flex: 1 }}>{rightNode}</View>
-      </View>
+      {icon && <Ionicons name={icon} size={22} color={label.color} />}
+      <BodyText style={[styles.text, label]} numberOfLines={1}>
+        {text}
+      </BodyText>
     </Pressable>
   );
-});
+}
 
-Button.displayName = 'Button';
-
-export default Button;
+const useStyles = themed((theme) => ({
+  button: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 10,
+    width: '100%',
+    height: 56,
+    paddingHorizontal: 20,
+    borderRadius: 16,
+    borderWidth: 1,
+  },
+  gold: { backgroundColor: theme.accent, borderColor: theme.accent },
+  outline: { borderColor: theme.field },
+  text: { fontSize: 17, fontFamily: Fonts.Inter600, flexShrink: 1 },
+  goldText: { color: theme.onAccent },
+  outlineText: { color: theme.text },
+}));

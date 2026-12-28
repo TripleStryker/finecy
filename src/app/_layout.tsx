@@ -1,10 +1,9 @@
 import { Slot } from 'expo-router';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { AppState, View } from 'react-native';
+import Toasts from '@/components/Toasts';
 import { supabase } from '@/lib/supabase';
 import AuthProvider from '@/providers/AuthProvider';
-import { SCREEN_HEIGHT, SCREEN_WIDTH } from '@/constants/Screen';
-import ToastManager from 'toastify-react-native';
 import { useCallback, useEffect, useState } from 'react';
 import { FontAwesome5 } from '@expo/vector-icons';
 import * as Font from 'expo-font';
@@ -55,18 +54,16 @@ export default function RootLayout() {
 
   return (
     <SafeAreaProvider>
-      <ToastManager theme="dark" />
-
       <AuthProvider>
         {isAppReady && (
-          <View
-            onLayout={onLayoutRootView}
-            style={{ width: SCREEN_WIDTH, height: SCREEN_HEIGHT }}
-          >
+          <View onLayout={onLayoutRootView} style={{ flex: 1 }}>
             <Slot />
           </View>
         )}
       </AuthProvider>
+
+      {/* Last, so that messages lie over the screens. */}
+      <Toasts />
     </SafeAreaProvider>
   );
 }

@@ -1,0 +1,4 @@
+project_id = "sqpsgyxxasztcgigtmvh"
+
+[functions.scan-receipt]
+verify_jwt = true

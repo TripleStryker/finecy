@@ -3,6 +3,8 @@
     "development": {
       "developmentClient": true,
       "env": {
+        "EXPO_PUBLIC_SUPABASE_URL": "https://sqpsgyxxasztcgigtmvh.supabase.co",
+        "EXPO_PUBLIC_SUPABASE_ANON_KEY": "sb_publishable_J-U53UdOZSDLubRM2bgLDA_VYOIdUp9",
         "APP_VARIANT": "development",
         "NODE_ENV": "development"
       },
@@ -10,6 +12,7 @@
       "environment": "development",
       "distribution": "internal",
       "android": {
+        "image": "sdk-52",
         "buildType": "apk",
         "gradleCommand": ":app:assembleDebug"
       },
@@ -20,13 +23,15 @@
     },
     "preview": {
       "env": {
-        "APP_VARIANT": "production",
-        "NODE_ENV": "production"
+        "EXPO_PUBLIC_SUPABASE_URL": "https://sqpsgyxxasztcgigtmvh.supabase.co",
+        "EXPO_PUBLIC_SUPABASE_ANON_KEY": "sb_publishable_J-U53UdOZSDLubRM2bgLDA_VYOIdUp9",
+        "APP_VARIANT": "production"
       },
       "channel": "preview",
       "environment": "preview",
       "distribution": "internal",
       "android": {
+        "image": "sdk-52",
         "buildType": "apk",
         "gradleCommand": ":app:assembleRelease"
       }

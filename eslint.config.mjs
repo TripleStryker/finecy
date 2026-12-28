@@ -15,6 +15,14 @@ const compat = new FlatCompat({
 });
 
 export default tseslint.config(
+  {
+    ignores: [
+      'src/lib/types/supabase.database.ts',
+      'supabase/**',
+      'tests/**',
+      '*.config.js',
+    ],
+  },
   { ignores: ['/dist/*'] },
   {
     languageOptions: {
