@@ -97,10 +97,10 @@ export default function AddInvoicePage() {
 
   const [selected, setSelected] = useState<{ item: Item; category: string }>();
 
-  const changeCategory = (item: Item, to: string, subcategory?: string) =>
+  const changeCategory = (item: Item, to: string, changes: Partial<Item>) =>
     setInvoice((prev) => ({
       ...prev,
-      categories: moveItem(prev.categories || [], item, to, subcategory),
+      categories: moveItem(prev.categories || [], item, to, changes),
     }));
 
   // Changes all products of a deleted or moved category
@@ -306,7 +306,7 @@ export default function AddInvoicePage() {
               paddingBottom: 8,
             }}
           >
-            Tap a product to change its category
+            Tap a product to change its name or category
           </BodyText>
 
           {invoice.categories?.map((category) => (
@@ -353,18 +353,22 @@ export default function AddInvoicePage() {
         <CategoryPicker
           item={selected.item}
           current={selected.category}
-          onSelect={(category, subcategory) => {
-            changeCategory(selected.item, category, subcategory);
+          onSelect={(category, changes) => {
+            changeCategory(selected.item, category, changes);
             setSelected(undefined);
           }}
           onDelete={(name, subcategory) =>
             changeItems(name, subcategory, (item) =>
-              changeCategory(item, subcategory ? name : Category.Other),
+              changeCategory(item, subcategory ? name : Category.Other, {
+                subcategory: undefined,
+              }),
             )
           }
           onMove={(to, name, subcategory) =>
             changeItems(name, subcategory, (item) =>
-              changeCategory(item, to, item.subcategory || name),
+              changeCategory(item, to, {
+                subcategory: item.subcategory || name,
+              }),
             )
           }
           onClose={() => setSelected(undefined)}

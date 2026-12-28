@@ -1,13 +1,13 @@
 import type { CategoryGroup, Item } from '@/types/Invoice';
 
-// Puts the product in another category or subcategory
+// Changes the product and puts it in the given category
 export default function moveItem(
   groups: CategoryGroup[],
   item: Item,
   to: string,
-  subcategory?: string,
+  changes: Partial<Item>,
 ) {
-  const updated = { ...item, subcategory };
+  const updated = { ...item, ...changes };
 
   const categories = groups.map((category) => ({
     ...category,

@@ -19,6 +19,7 @@ import {
   Pressable,
   ScrollView,
   StyleSheet,
+  TextInput,
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -26,7 +27,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 type CategoryPickerProps = {
   item: Item;
   current: string;
-  onSelect: (category: string, subcategory?: string) => void;
+  onSelect: (category: string, changes: Partial<Item>) => void;
   onDelete: (category: string, subcategory?: string) => void;
   onMove: (to: string, category: string, subcategory?: string) => void;
   onClose: () => void;
@@ -44,6 +45,25 @@ export default function CategoryPicker({
   onClose,
 }: CategoryPickerProps) {
   const insets = useSafeAreaInsets();
+
+  const oldTitle = capitalizeFirstLetter(item.title || '');
+
+  const [title, setTitle] = useState(oldTitle);
+
+  const newTitle = title.trim();
+  const titleChanged = newTitle !== '' && newTitle !== oldTitle;
+
+  // The corrected name is saved together with the category
+  const titleChange = titleChanged ? { title: newTitle } : {};
+
+  const select = (category: string, subcategory?: string) =>
+    onSelect(category, { subcategory, ...titleChange });
+
+  const saveTitle = () => {
+    if (titleChanged) {
+      onSelect(current, titleChange);
+    }
+  };
 
   const [customCategories, setCustomCategories] = useState(
     storage.getObject<string[]>('customCategories') || [],
@@ -82,7 +102,7 @@ export default function CategoryPicker({
       saveCategories([...customCategories, title]);
     }
 
-    onSelect(existing || title);
+    select(existing || title);
   };
 
   const addSubcategory = (category: string, title: string) => {
@@ -93,7 +113,7 @@ export default function CategoryPicker({
       saveSubcategories({ [category]: [...names, title] });
     }
 
-    onSelect(category, existing || title);
+    select(category, existing || title);
   };
 
   const moveTo = (target: string) => {
@@ -179,14 +199,29 @@ export default function CategoryPicker({
         <View style={styles.header}>
           <View style={{ flex: 1 }}>
             <BodyText style={styles.hint}>
-              {moving ? 'Choose where to move' : 'Choose a category for'}
+              {moving ? 'Choose where to move' : 'Product name (tap to edit)'}
             </BodyText>
-            <BodyText style={styles.title}>
-              {moving
-                ? moving.subcategory || moving.category
-                : capitalizeFirstLetter(item.title || '')}
-            </BodyText>
+            {moving ? (
+              <BodyText style={styles.title}>
+                {moving.subcategory || moving.category}
+              </BodyText>
+            ) : (
+              <TextInput
+                value={title}
+                onChangeText={setTitle}
+                onSubmitEditing={saveTitle}
+                style={[styles.title, { paddingVertical: 4 }]}
+                placeholder="Product name"
+                placeholderTextColor="#666F76"
+              />
+            )}
           </View>
+
+          {!moving && titleChanged && (
+            <Pressable style={styles.action} onPress={saveTitle}>
+              <BodyText style={styles.link}>Save name</BodyText>
+            </Pressable>
+          )}
 
           <Pressable style={{ padding: 4 }} onPress={close}>
             <CloseIcon size={IconSize.MD} />
@@ -201,7 +236,12 @@ export default function CategoryPicker({
           keyboardShouldPersistTaps="handled"
         >
           {!moving && (
-            <AddField placeholder="New category" onAdd={addCategory} />
+            <>
+              <BodyText style={[styles.hint, { marginBottom: 8 }]}>
+                Choose a category
+              </BodyText>
+              <AddField placeholder="New category" onAdd={addCategory} />
+            </>
           )}
 
           {visibleCategories.map((category) => (
@@ -209,9 +249,7 @@ export default function CategoryPicker({
               <View style={styles.row}>
                 <Pressable
                   style={styles.option}
-                  onPress={() =>
-                    moving ? moveTo(category) : onSelect(category)
-                  }
+                  onPress={() => (moving ? moveTo(category) : select(category))}
                 >
                   <View
                     style={[
@@ -272,7 +310,7 @@ export default function CategoryPicker({
                 >
                   <Pressable
                     style={styles.option}
-                    onPress={() => onSelect(category, subcategory)}
+                    onPress={() => select(category, subcategory)}
                   >
                     <BodyText style={styles.text}>
                       {subcategory}

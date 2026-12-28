@@ -53,11 +53,11 @@ export default function DashboardPage() {
       });
   }, [profile]);
 
-  // Changes the category of the products in the saved receipts
+  // Changes the name or category of the products in the saved receipts
   const changeCategory = (
     shouldChange: (item: Item, category: string) => boolean,
     to: string,
-    getSubcategory: (item: Item) => string | undefined,
+    getChanges: (item: Item) => Partial<Item>,
   ) => {
     invoices.forEach((invoice) => {
       const before = invoice.categories as CategoryGroup[];
@@ -76,7 +76,7 @@ export default function DashboardPage() {
         );
 
       const categories = items.reduce(
-        (acc, item) => moveItem(acc, item, to, getSubcategory(item)),
+        (acc, item) => moveItem(acc, item, to, getChanges(item)),
         before,
       );
 
@@ -91,12 +91,12 @@ export default function DashboardPage() {
         .single()
         .then(({ error }) => {
           if (error) {
-            console.error('Error changing category', error);
+            console.error('Error changing product', error);
             setCategories(before);
 
             Toast.show({
               type: 'error',
-              text1: 'Category was not changed',
+              text1: 'Product was not changed',
               text2: error.message,
             });
           }
@@ -247,7 +247,7 @@ export default function DashboardPage() {
               <Text
                 style={{ color: '#666F76', marginLeft: 60, marginBottom: 10 }}
               >
-                Tap a product to change its category
+                Tap a product to change its name or category
               </Text>
             )}
 
@@ -281,11 +281,11 @@ export default function DashboardPage() {
         <CategoryPicker
           item={selected.item}
           current={selected.category}
-          onSelect={(to, subcategory) =>
+          onSelect={(to, changes) =>
             changeCategory(
               (item) => item === selected.item,
               to,
-              () => subcategory,
+              () => changes,
             )
           }
           // Deleting a name does not change saved receipts
@@ -296,7 +296,7 @@ export default function DashboardPage() {
                 category === name &&
                 (!subcategory || item.subcategory === subcategory),
               to,
-              (item) => item.subcategory || name,
+              (item) => ({ subcategory: item.subcategory || name }),
             )
           }
           onClose={() => setSelected(undefined)}
