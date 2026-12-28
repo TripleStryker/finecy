@@ -4,11 +4,11 @@ import Category from '@/enums/Category';
 import { supabase } from '@/lib/supabase';
 import type { Tables } from '@/lib/types/supabase.database';
 import { useAuth } from '@/providers/AuthProvider';
-import { Fragment, useEffect, useMemo, useState } from 'react';
+import { Fragment, useCallback, useMemo, useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import HeadlineText from '@/components/HeadlineText';
-import { router } from 'expo-router';
+import { router, useFocusEffect } from 'expo-router';
 import CaretIcon from '@/svg/icons/CaretIcon';
 import IconSize from '@/svg/enums/IconSize';
 import CategoryIconMap from '@/constants/CategoryIconMap';
@@ -29,29 +29,31 @@ export default function DashboardPage() {
   const [invoices, setInvoices] = useState<Tables<'invoices'>[]>([]);
   const [selected, setSelected] = useState<{ item: Item; category: string }>();
 
-  useEffect(() => {
-    if (!profile) {
-      console.error(`[DashboardPage] No profile found`);
+  useFocusEffect(
+    useCallback(() => {
+      if (!profile) {
+        console.error(`[DashboardPage] No profile found`);
 
-      supabase.auth.signOut().then(() => {
-        router.replace('/auth/sign-in');
-      });
+        supabase.auth.signOut().then(() => {
+          router.replace('/auth/sign-in');
+        });
 
-      return;
-    }
+        return;
+      }
 
-    supabase
-      .from('invoices')
-      .select('*')
-      .eq('user_id', profile.id)
-      .then((response) => {
-        if (response.error) {
-          console.error(`Error fetching invoices: ${response.error}`);
-        } else {
-          setInvoices(response.data);
-        }
-      });
-  }, [profile]);
+      supabase
+        .from('invoices')
+        .select('*')
+        .eq('user_id', profile.id)
+        .then((response) => {
+          if (response.error) {
+            console.error(`Error fetching invoices: ${response.error}`);
+          } else {
+            setInvoices(response.data);
+          }
+        });
+    }, [profile]),
+  );
 
   // Changes the name or category of the products in the saved receipts
   const changeCategory = (

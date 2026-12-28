@@ -11,7 +11,15 @@ import type { CategoryGroup } from '@/types/Invoice';
 import type Invoice from '@/types/Invoice';
 import { useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import {
+  Alert,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
+import { Toast } from 'toastify-react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 const getMonth = (invoice: Tables<'invoices'>) => {
@@ -53,7 +61,8 @@ export default function OverviewPage() {
 
   // Only months that have receipts, oldest first
   const months = [...new Set(invoices.map(getMonth))].sort();
-  const month = selectedMonth || months[months.length - 1];
+  const month =
+    months.find((name) => name === selectedMonth) || months[months.length - 1];
   const previousMonth = months[months.indexOf(month) - 1];
   const nextMonth = months[months.indexOf(month) + 1];
 
@@ -76,6 +85,43 @@ export default function OverviewPage() {
 
   const categories = Object.entries(totals).sort((a, b) => b[1] - a[1]);
   const highest = categories[0]?.[1] || 1;
+
+  const deleteInvoice = (id: number) => {
+    // Without the select a blocked delete would not return an error
+    supabase
+      .from('invoices')
+      .delete()
+      .eq('id', id)
+      .select('id')
+      .single()
+      .then(({ error }) => {
+        if (error) {
+          console.error('Error deleting invoice', error);
+
+          Toast.show({
+            type: 'error',
+            text1: 'Receipt was not deleted',
+            text2: error.message,
+          });
+        } else {
+          setInvoices((prev) => prev.filter((i) => i.id !== id));
+        }
+      });
+  };
+
+  const confirmDelete = (invoice: Tables<'invoices'>) =>
+    Alert.alert(
+      `Delete "${invoice.name}"?`,
+      'The receipt and its products will be deleted. This cannot be undone.',
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Delete',
+          style: 'destructive',
+          onPress: () => deleteInvoice(invoice.id),
+        },
+      ],
+    );
 
   return (
     <View
@@ -142,6 +188,39 @@ export default function OverviewPage() {
               />
             </View>
           ))}
+
+          <Text style={[styles.title, { marginTop: 12 }]}>Receipts</Text>
+
+          {monthInvoices
+            .sort((a, b) =>
+              (b.date_time || '').localeCompare(a.date_time || ''),
+            )
+            .map((invoice) => (
+              <View key={invoice.id} style={[styles.row, { gap: 12 }]}>
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.text}>{invoice.name}</Text>
+                  <Text style={{ color: '#666F76' }}>
+                    {new Date(
+                      invoice.date_time || invoice.created_at,
+                    ).toLocaleDateString('en-GB')}
+                  </Text>
+                </View>
+
+                <Text style={styles.text}>
+                  {(
+                    (invoice.original_data as Invoice | null)?.total || 0
+                  ).toFixed(2)}
+                  €
+                </Text>
+
+                <Pressable
+                  style={{ paddingVertical: 12 }}
+                  onPress={() => confirmDelete(invoice)}
+                >
+                  <Text style={{ color: '#D92D20' }}>Delete</Text>
+                </Pressable>
+              </View>
+            ))}
         </ScrollView>
       )}
     </View>

@@ -17,6 +17,7 @@ import {
   StyleSheet,
   Modal,
   Pressable,
+  Alert,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
@@ -122,6 +123,121 @@ export default function AddInvoicePage() {
     }
   };
 
+  const save = () => {
+    if (!profile) {
+      supabase.auth.signOut().then(() => {
+        router.replace('/auth/sign-in');
+      });
+
+      return;
+    }
+
+    const dateTime = formatInvoiceDateAndTimeToDateObject(
+      invoice.invoice_date!,
+      invoice.invoice_time!,
+    );
+
+    if (isNaN(dateTime.getTime())) {
+      Toast.show({
+        type: 'error',
+        text1: 'Error saving invoice',
+        text2: 'Date or time is not valid',
+      });
+
+      return;
+    }
+
+    console.log('Saving invoice', invoice);
+
+    setSaving(true);
+
+    // Without this the form stays locked when the server does not answer
+    const controller = new AbortController();
+    const timeout = setTimeout(() => {
+      controller.abort();
+      setSaving(false);
+
+      Toast.show({
+        type: 'error',
+        text1: 'No answer from the server',
+        text2: 'Check the Dashboard, then try again',
+      });
+    }, 15000);
+
+    supabase
+      .from('invoices')
+      .insert({
+        user_id: profile.id,
+        name: invoice.name as string,
+        note: invoice.note,
+        date_time: dateTime.toISOString(),
+        categories: invoice.categories,
+        picture_id: detectedPayload?.storageData.id,
+        original_data: detectedPayload?.invoiceData,
+      })
+      .abortSignal(controller.signal)
+      .then(({ error }) => {
+        if (controller.signal.aborted) {
+          return;
+        }
+
+        clearTimeout(timeout);
+        setSaving(false);
+
+        if (error) {
+          console.error('Error saving invoice', error);
+
+          Toast.show({
+            type: 'error',
+            text1: 'Error saving invoice',
+            text2: error.message,
+          });
+        } else {
+          console.log('Invoice saved successfully');
+
+          Toast.show({
+            type: 'success',
+            text1: 'Invoice saved successfully',
+          });
+
+          router.replace('/(app)/(tabs)');
+        }
+      });
+  };
+
+  // Products can be missing or misread, then their sum differs from the total
+  const checkAndSave = () => {
+    const products = (invoice.categories || [])
+      .flatMap((category) => category.items)
+      .reduce((acc, item) => acc + (item.total_price || 0), 0);
+
+    const discounts = (invoice.discounts || []).reduce(
+      (acc, discount) => acc + Math.abs(discount.amount || 0),
+      0,
+    );
+
+    const total = invoice.total || 0;
+
+    // Cash payments are rounded to 5 cents
+    const matches = [products, products - discounts].some(
+      (sum) => Math.abs(sum - total) < 0.051,
+    );
+
+    if (matches) {
+      save();
+      return;
+    }
+
+    Alert.alert(
+      'Check the products',
+      `The products add up to ${products.toFixed(2)}€, but the receipt total is ${total.toFixed(2)}€. A product may be missing or a price may be wrong.`,
+      [
+        { text: 'Go back', style: 'cancel' },
+        { text: 'Save anyway', onPress: save },
+      ],
+    );
+  };
+
   return (
     <View
       style={{
@@ -150,87 +266,7 @@ export default function AddInvoicePage() {
         <Pressable
           style={styles.saveBtn}
           disabled={saving}
-          onPress={() => {
-            if (!profile) {
-              supabase.auth.signOut().then(() => {
-                router.replace('/auth/sign-in');
-              });
-
-              return;
-            }
-
-            const dateTime = formatInvoiceDateAndTimeToDateObject(
-              invoice.invoice_date!,
-              invoice.invoice_time!,
-            );
-
-            if (isNaN(dateTime.getTime())) {
-              Toast.show({
-                type: 'error',
-                text1: 'Error saving invoice',
-                text2: 'Date or time is not valid',
-              });
-
-              return;
-            }
-
-            console.log('Saving invoice', invoice);
-
-            setSaving(true);
-
-            // Without this the form stays locked when the server does not answer
-            const controller = new AbortController();
-            const timeout = setTimeout(() => {
-              controller.abort();
-              setSaving(false);
-
-              Toast.show({
-                type: 'error',
-                text1: 'No answer from the server',
-                text2: 'Check the Dashboard, then try again',
-              });
-            }, 15000);
-
-            supabase
-              .from('invoices')
-              .insert({
-                user_id: profile.id,
-                name: invoice.name as string,
-                note: invoice.note,
-                date_time: dateTime.toISOString(),
-                categories: invoice.categories,
-                picture_id: detectedPayload?.storageData.id,
-                original_data: detectedPayload?.invoiceData,
-              })
-              .abortSignal(controller.signal)
-              .then(({ error }) => {
-                if (controller.signal.aborted) {
-                  return;
-                }
-
-                clearTimeout(timeout);
-                setSaving(false);
-
-                if (error) {
-                  console.error('Error saving invoice', error);
-
-                  Toast.show({
-                    type: 'error',
-                    text1: 'Error saving invoice',
-                    text2: error.message,
-                  });
-                } else {
-                  console.log('Invoice saved successfully');
-
-                  Toast.show({
-                    type: 'success',
-                    text1: 'Invoice saved successfully',
-                  });
-
-                  router.replace('/(app)/(tabs)');
-                }
-              });
-          }}
+          onPress={checkAndSave}
         >
           <Text style={{ color: '#1B2128' }}>Save</Text>
         </Pressable>
