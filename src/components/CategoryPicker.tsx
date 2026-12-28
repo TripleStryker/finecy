@@ -27,6 +27,7 @@ type CategoryPickerProps = {
   current: string;
   onSelect: (category: string, subcategory?: string) => void;
   onDelete: (category: string, subcategory?: string) => void;
+  onMove: (to: string, category: string, subcategory?: string) => void;
   onClose: () => void;
 };
 
@@ -38,6 +39,7 @@ export default function CategoryPicker({
   current,
   onSelect,
   onDelete,
+  onMove,
   onClose,
 }: CategoryPickerProps) {
   const insets = useSafeAreaInsets();
@@ -52,6 +54,12 @@ export default function CategoryPicker({
   // Category that is getting a new subcategory
   const [addingTo, setAddingTo] = useState<string>();
 
+  // Own category or subcategory that is being moved
+  const [moving, setMoving] = useState<{
+    category: string;
+    subcategory?: string;
+  }>();
+
   const categories = [...Object.keys(CategoryIconMap), ...customCategories];
 
   const saveCategories = (names: string[]) => {
@@ -59,8 +67,8 @@ export default function CategoryPicker({
     setCustomCategories(names);
   };
 
-  const saveSubcategories = (category: string, names: string[]) => {
-    const updated = { ...subcategories, [category]: names };
+  const saveSubcategories = (changes: Record<string, string[]>) => {
+    const updated = { ...subcategories, ...changes };
 
     storage.set('subcategories', updated);
     setSubcategories(updated);
@@ -81,11 +89,44 @@ export default function CategoryPicker({
     const existing = findByName(names, title);
 
     if (!existing) {
-      saveSubcategories(category, [...names, title]);
+      saveSubcategories({ [category]: [...names, title] });
     }
 
     onSelect(category, existing || title);
   };
+
+  const moveTo = (target: string) => {
+    if (!moving) {
+      return;
+    }
+
+    const { category, subcategory } = moving;
+
+    const own = subcategories[category] || [];
+    const names = subcategories[target] || [];
+
+    // There are only two levels, so the subcategories move along
+    const moved = subcategory ? [subcategory] : [category, ...own];
+
+    saveSubcategories({
+      [category]: subcategory ? own.filter((name) => name !== subcategory) : [],
+      [target]: [...names, ...moved.filter((name) => !findByName(names, name))],
+    });
+
+    if (!subcategory) {
+      saveCategories(customCategories.filter((name) => name !== category));
+    }
+
+    setMoving(undefined);
+    onMove(target, category, subcategory);
+  };
+
+  const startMoving = (category: string, subcategory?: string) => {
+    setAddingTo(undefined);
+    setMoving({ category, subcategory });
+  };
+
+  const close = () => (moving ? setMoving(undefined) : onClose());
 
   const confirmDelete = (category: string, subcategory?: string) => {
     Alert.alert(
@@ -98,15 +139,16 @@ export default function CategoryPicker({
           style: 'destructive',
           onPress: () => {
             if (subcategory) {
-              saveSubcategories(
-                category,
-                subcategories[category].filter((name) => name !== subcategory),
-              );
+              saveSubcategories({
+                [category]: subcategories[category].filter(
+                  (name) => name !== subcategory,
+                ),
+              });
             } else {
               saveCategories(
                 customCategories.filter((name) => name !== category),
               );
-              saveSubcategories(category, []);
+              saveSubcategories({ [category]: [] });
             }
 
             onDelete(category, subcategory);
@@ -116,23 +158,34 @@ export default function CategoryPicker({
     );
   };
 
+  const subcategoriesOf = (category: string) =>
+    (!moving && subcategories[category]) || [];
+
+  const visibleCategories = categories.filter(
+    (category) => category !== moving?.category,
+  );
+
   return (
     <Modal
       animationType="slide"
       visible
       statusBarTranslucent
-      onRequestClose={onClose}
+      onRequestClose={close}
     >
       <View style={[styles.container, { paddingTop: insets.top }]}>
         <View style={styles.header}>
           <View style={{ flex: 1 }}>
-            <BodyText style={styles.hint}>Choose a category for</BodyText>
+            <BodyText style={styles.hint}>
+              {moving ? 'Choose where to move' : 'Choose a category for'}
+            </BodyText>
             <BodyText style={styles.title}>
-              {capitalizeFirstLetter(item.title || '')}
+              {moving
+                ? moving.subcategory || moving.category
+                : capitalizeFirstLetter(item.title || '')}
             </BodyText>
           </View>
 
-          <Pressable style={{ padding: 4 }} onPress={onClose}>
+          <Pressable style={{ padding: 4 }} onPress={close}>
             <CloseIcon size={IconSize.MD} />
           </Pressable>
         </View>
@@ -144,14 +197,18 @@ export default function CategoryPicker({
           }}
           keyboardShouldPersistTaps="handled"
         >
-          <AddField placeholder="New category" onAdd={addCategory} />
+          {!moving && (
+            <AddField placeholder="New category" onAdd={addCategory} />
+          )}
 
-          {categories.map((category) => (
+          {visibleCategories.map((category) => (
             <View key={category} style={styles.group}>
               <View style={styles.row}>
                 <Pressable
                   style={styles.option}
-                  onPress={() => onSelect(category)}
+                  onPress={() =>
+                    moving ? moveTo(category) : onSelect(category)
+                  }
                 >
                   <View
                     style={[
@@ -168,30 +225,44 @@ export default function CategoryPicker({
 
                   <BodyText style={styles.title}>
                     {capitalizeFirstLetter(category)}
-                    {category === current && !item.subcategory && '  ✓'}
+                    {!moving &&
+                      category === current &&
+                      !item.subcategory &&
+                      '  ✓'}
                   </BodyText>
                 </Pressable>
 
-                <Pressable
-                  style={styles.action}
-                  onPress={() =>
-                    setAddingTo(addingTo === category ? undefined : category)
-                  }
-                >
-                  <BodyText style={styles.link}>+ Subcategory</BodyText>
-                </Pressable>
-
-                {customCategories.includes(category) && (
+                {!moving && (
                   <Pressable
                     style={styles.action}
-                    onPress={() => confirmDelete(category)}
+                    onPress={() =>
+                      setAddingTo(addingTo === category ? undefined : category)
+                    }
                   >
-                    <BodyText style={styles.delete}>Delete</BodyText>
+                    <BodyText style={styles.link}>+ Subcategory</BodyText>
                   </Pressable>
+                )}
+
+                {!moving && customCategories.includes(category) && (
+                  <>
+                    <Pressable
+                      style={styles.action}
+                      onPress={() => startMoving(category)}
+                    >
+                      <BodyText style={styles.link}>Move</BodyText>
+                    </Pressable>
+
+                    <Pressable
+                      style={styles.action}
+                      onPress={() => confirmDelete(category)}
+                    >
+                      <BodyText style={styles.delete}>Delete</BodyText>
+                    </Pressable>
+                  </>
                 )}
               </View>
 
-              {subcategories[category]?.map((subcategory) => (
+              {subcategoriesOf(category).map((subcategory) => (
                 <View
                   key={subcategory}
                   style={[styles.row, styles.subcategory]}
@@ -206,6 +277,13 @@ export default function CategoryPicker({
                         subcategory === item.subcategory &&
                         '  ✓'}
                     </BodyText>
+                  </Pressable>
+
+                  <Pressable
+                    style={styles.action}
+                    onPress={() => startMoving(category, subcategory)}
+                  >
+                    <BodyText style={styles.link}>Move</BodyText>
                   </Pressable>
 
                   <Pressable

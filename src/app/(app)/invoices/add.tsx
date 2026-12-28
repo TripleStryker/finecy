@@ -123,17 +123,19 @@ export default function AddInvoicePage() {
     });
   };
 
-  // Products that used the deleted category go to Other
-  const handleDelete = (name: string, subcategory?: string) => {
+  // Changes all products of a deleted or moved category
+  const changeItems = (
+    name: string,
+    subcategory: string | undefined,
+    change: (item: Item) => void,
+  ) => {
     const items =
       invoice.categories
         ?.find((category) => category.name === name)
         ?.items.filter((i) => !subcategory || i.subcategory === subcategory) ||
       [];
 
-    items.forEach((item) =>
-      changeCategory(item, subcategory ? name : Category.Other),
-    );
+    items.forEach(change);
 
     if (selected && items.includes(selected.item)) {
       setSelected(undefined);
@@ -356,7 +358,16 @@ export default function AddInvoicePage() {
             changeCategory(selected.item, category, subcategory);
             setSelected(undefined);
           }}
-          onDelete={handleDelete}
+          onDelete={(name, subcategory) =>
+            changeItems(name, subcategory, (item) =>
+              changeCategory(item, subcategory ? name : Category.Other),
+            )
+          }
+          onMove={(to, name, subcategory) =>
+            changeItems(name, subcategory, (item) =>
+              changeCategory(item, to, item.subcategory || name),
+            )
+          }
           onClose={() => setSelected(undefined)}
         />
       )}
