@@ -53,17 +53,11 @@ export default function CategoryPicker({
   const newTitle = title.trim();
   const titleChanged = newTitle !== '' && newTitle !== oldTitle;
 
-  // The corrected name is saved together with the category
+  // The corrected name is saved when a category is chosen or the list is closed
   const titleChange = titleChanged ? { title: newTitle } : {};
 
   const select = (category: string, subcategory?: string) =>
     onSelect(category, { subcategory, ...titleChange });
-
-  const saveTitle = () => {
-    if (titleChanged) {
-      onSelect(current, titleChange);
-    }
-  };
 
   const [customCategories, setCustomCategories] = useState(
     storage.getObject<string[]>('customCategories') || [],
@@ -147,7 +141,15 @@ export default function CategoryPicker({
     setMoving({ category, subcategory });
   };
 
-  const close = () => (moving ? setMoving(undefined) : onClose());
+  const close = () => {
+    if (moving) {
+      setMoving(undefined);
+    } else if (titleChanged) {
+      onSelect(current, titleChange);
+    } else {
+      onClose();
+    }
+  };
 
   const confirmDelete = (category: string, subcategory?: string) => {
     Alert.alert(
@@ -209,7 +211,7 @@ export default function CategoryPicker({
               <TextInput
                 value={title}
                 onChangeText={setTitle}
-                onSubmitEditing={saveTitle}
+                onSubmitEditing={close}
                 multiline
                 submitBehavior="blurAndSubmit"
                 style={[styles.title, { paddingVertical: 4 }]}
@@ -218,12 +220,6 @@ export default function CategoryPicker({
               />
             )}
           </View>
-
-          {!moving && titleChanged && (
-            <Pressable style={styles.action} onPress={saveTitle}>
-              <BodyText style={styles.link}>Save name</BodyText>
-            </Pressable>
-          )}
 
           <Pressable style={{ padding: 4 }} onPress={close}>
             <CloseIcon size={IconSize.MD} />
