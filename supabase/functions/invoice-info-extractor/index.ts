@@ -39,8 +39,23 @@ If a field cannot be confidently extracted or is missing, omit the entire key fr
 Do not include empty strings, null values, or placeholders. \
 Return only the raw JSON without any markdown, code fences, explanations, or extra text.`;
 
+// The user's own categories and subcategories, sent by the app only when they exist
+type OwnCategories = {
+  categories: string[];
+  subcategories: Record<string, string[]>;
+};
+
+// Added to the prompt only when the user has own categories or subcategories
+const getOwnCategoriesPrompt = ({ categories, subcategories }: OwnCategories) =>
+  ` The user has also created these category names: ${JSON.stringify(categories)}. \
+Use them as category "name" values, written exactly the same, when they fit an item better than the default categories. \
+The user's subcategories by category: ${JSON.stringify(subcategories)}. \
+If an item clearly fits a subcategory of its category, add a "subcategory" field to the item with exactly that name. \
+Otherwise omit "subcategory". Do not invent new names.`;
+
 // This function is deployed as a Deno Edge Function
-// and is triggered by a POST request with a base64 encoded webp image in the body.
+// and is triggered by a POST request with a base64 encoded webp image in the body,
+// or JSON with the image and the user's own categories.
 // The function uses OpenAI's GPT-4.1 model to extract invoice data from the image.
 // The extracted data is then uploaded to Supabase storage.
 // The function returns the extracted data and the storage response.
@@ -59,7 +74,10 @@ Deno.serve(async (req) => {
     });
 
     // Get the image data from the request body
-    const base64 = await req.text();
+    const body = await req.text();
+
+    const { image: base64, own }: { image: string; own?: OwnCategories } =
+      body.startsWith('{') ? JSON.parse(body) : { image: body };
 
     // If the request body is empty, return an error
     if (!base64) {
@@ -72,7 +90,10 @@ Deno.serve(async (req) => {
     const visionResponse = await openai.chat.completions.create({
       model: 'gpt-4.1-mini',
       messages: [
-        { role: 'system', content: prompt },
+        {
+          role: 'system',
+          content: own ? prompt + getOwnCategoriesPrompt(own) : prompt,
+        },
         {
           role: 'user',
           content: [
@@ -133,6 +154,15 @@ Deno.serve(async (req) => {
           status: 400,
         },
       );
+    }
+
+    // Remove subcategories that the user does not have
+    for (const category of extractedJson.categories ?? []) {
+      for (const item of category.items ?? []) {
+        if (!own?.subcategories[category.name]?.includes(item.subcategory)) {
+          delete item.subcategory;
+        }
+      }
     }
 
     // Generate a unique file name for the image

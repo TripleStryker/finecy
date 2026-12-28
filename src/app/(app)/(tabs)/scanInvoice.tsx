@@ -100,10 +100,24 @@ export default function ScanInvoicePage() {
     setStatusText('Sending image to server');
     console.log(`[InvoiceDetector] Sending image to server`);
 
+    const categories = storage.getObject<string[]>('customCategories') || [];
+    const subcategories = Object.fromEntries(
+      Object.entries(
+        storage.getObject<Record<string, string[]>>('subcategories') || {},
+      ).filter(([, names]) => names.length > 0),
+    );
+
+    const hasOwnCategories =
+      categories.length > 0 || Object.keys(subcategories).length > 0;
+
     const { error, data } =
       await supabase.functions.invoke<InvoiceInfoExtractorPayload>(
         'invoice-info-extractor',
-        { body: imgRef.base64 },
+        {
+          body: hasOwnCategories
+            ? { image: imgRef.base64, own: { categories, subcategories } }
+            : imgRef.base64,
+        },
       );
 
     setStatusText('Handling server response');
