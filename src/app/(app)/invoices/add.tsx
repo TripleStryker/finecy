@@ -19,6 +19,7 @@ import {
   Pressable,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { StatusBar } from 'expo-status-bar';
 import DateTimePicker, { useDefaultStyles } from 'react-native-ui-datepicker';
 import { Toast } from 'toastify-react-native';
 import type Invoice from '@/types/Invoice';
@@ -98,6 +99,8 @@ export default function AddInvoicePage() {
         paddingTop: insets.top,
       }}
     >
+      <StatusBar style="light" />
+
       <View style={styles.header}>
         <Pressable
           style={{ padding: 4 }}

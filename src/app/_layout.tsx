@@ -7,6 +7,7 @@ import ToastManager from 'toastify-react-native';
 import { useCallback, useEffect, useState } from 'react';
 import { FontAwesome5 } from '@expo/vector-icons';
 import * as Font from 'expo-font';
+import { StatusBar } from 'expo-status-bar';
 import * as SplashScreen from 'expo-splash-screen';
 
 // Tells Supabase Auth to continuously refresh the session automatically if
@@ -54,6 +55,7 @@ export default function RootLayout() {
 
   return (
     <SafeAreaProvider>
+      <StatusBar style="dark" />
       <ToastManager theme="dark" />
 
       <AuthProvider>

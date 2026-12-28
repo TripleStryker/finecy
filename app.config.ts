@@ -12,6 +12,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   orientation: 'portrait',
   icon: './assets/images/expo/icon.png',
   userInterfaceStyle: 'dark',
+  androidNavigationBar: { backgroundColor: '#343B42' },
   newArchEnabled: true,
   assetBundlePatterns: ['**/*'],
   platforms: ['ios', 'android'],
