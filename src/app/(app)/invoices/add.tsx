@@ -106,9 +106,12 @@ export default function AddInvoicePage() {
       const target = categories.find((category) => category.name === to);
 
       if (target) {
-        target.items.push(item);
+        target.items.push({ ...item, subcategory: undefined });
       } else {
-        categories.push({ name: to, items: [item] });
+        categories.push({
+          name: to,
+          items: [{ ...item, subcategory: undefined }],
+        });
       }
 
       return {
@@ -116,6 +119,18 @@ export default function AddInvoicePage() {
         categories: categories.filter((category) => category.items.length > 0),
       };
     });
+  };
+
+  const changeSubcategory = (item: Item, subcategory?: string) => {
+    setInvoice((prev) => ({
+      ...prev,
+      categories: prev.categories?.map((category) => ({
+        ...category,
+        items: category.items.map((i) =>
+          i === item ? { ...i, subcategory } : i,
+        ),
+      })),
+    }));
   };
 
   return (
@@ -284,6 +299,7 @@ export default function AddInvoicePage() {
               onChangeCategory={(item, to) =>
                 changeCategory(item, category.name, to)
               }
+              onChangeSubcategory={changeSubcategory}
             />
           ))}
         </View>

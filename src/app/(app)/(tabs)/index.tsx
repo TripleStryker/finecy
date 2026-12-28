@@ -66,9 +66,21 @@ export default function DashboardPage() {
         return acc + (item.total_price || 0);
       }, 0);
 
+      const subcategories = category.items.reduce(
+        (acc, { subcategory, total_price }) => {
+          if (subcategory) {
+            acc[subcategory] = (acc[subcategory] || 0) + (total_price || 0);
+          }
+
+          return acc;
+        },
+        {} as Record<string, number>,
+      );
+
       return {
         ...category,
         total,
+        subcategories,
         color: CategoryColorMap[category.name] || CustomCategoryColor,
         name: capitalizeFirstLetter(category.name),
         type: category.name,
@@ -145,6 +157,21 @@ export default function DashboardPage() {
                 €
               </Text>
             </View>
+
+            {Object.entries(category.subcategories).map(([name, total]) => (
+              <View
+                key={name}
+                style={{
+                  flexDirection: 'row',
+                  justifyContent: 'space-between',
+                  marginLeft: 60,
+                  marginBottom: 10,
+                }}
+              >
+                <Text style={{ fontSize: 16 }}>{name}</Text>
+                <Text style={{ fontSize: 16 }}>{total.toFixed(2)}€</Text>
+              </View>
+            ))}
           </Fragment>
         ))}
       </ScrollView>

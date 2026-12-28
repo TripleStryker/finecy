@@ -16,6 +16,7 @@ export type Item = {
   unit_price?: number;
   total_price?: number;
   discount?: number;
+  subcategory?: string;
 };
 
 export type CategoryGroup = {

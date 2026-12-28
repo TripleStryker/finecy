@@ -1,9 +1,10 @@
 import Category from '@/enums/Category';
 import IconSize from '@/svg/enums/IconSize';
 import CaretIcon from '@/svg/icons/CaretIcon';
+import AddField from '@/components/AddField';
 import BodyText from '@/components/BodyText';
 import { useState } from 'react';
-import { Pressable, StyleSheet, TextInput, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 import type { CategoryGroup, Item } from '@/types/Invoice';
 import CategoryIconMap from '@/constants/CategoryIconMap';
 import Fonts from '@/constants/Fonts';
@@ -15,17 +16,20 @@ import { storage } from '@/lib/storage';
 
 type CategoryItemProps = CategoryGroup & {
   onChangeCategory: (item: Item, category: string) => void;
+  onChangeSubcategory: (item: Item, subcategory?: string) => void;
 };
+
+const findByName = (names: string[], title: string) =>
+  names.find((name) => name.toLowerCase() === title.toLowerCase());
 
 export default function CategoryItem({
   name,
   items,
   onChangeCategory,
+  onChangeSubcategory,
 }: CategoryItemProps) {
   const [isOpen, setIsOpen] = useState(false);
   const [selectedItem, setSelectedItem] = useState<Item | null>(null);
-
-  const [newCategory, setNewCategory] = useState('');
 
   const color = CategoryColorMap[name] || CustomCategoryColor;
 
@@ -39,16 +43,8 @@ export default function CategoryItem({
     onChangeCategory(item, category);
   };
 
-  const addCategory = (item: Item) => {
-    const title = newCategory.trim();
-
-    if (!title) {
-      return;
-    }
-
-    const existing = allCategories.find(
-      (category) => category.toLowerCase() === title.toLowerCase(),
-    );
+  const addCategory = (item: Item, title: string) => {
+    const existing = findByName(allCategories, title);
 
     if (!existing) {
       storage.set(
@@ -57,8 +53,34 @@ export default function CategoryItem({
       );
     }
 
-    setNewCategory('');
     selectCategory(item, existing || title);
+  };
+
+  const subcategoriesByCategory =
+    storage.getObject<Record<string, string[]>>('subcategories') || {};
+
+  const subcategories = subcategoriesByCategory[name] || [];
+
+  const selectSubcategory = (item: Item, subcategory: string) => {
+    setSelectedItem(null);
+    onChangeSubcategory(
+      item,
+      item.subcategory === subcategory ? undefined : subcategory,
+    );
+  };
+
+  const addSubcategory = (item: Item, title: string) => {
+    const existing = findByName(subcategories, title);
+
+    if (!existing) {
+      storage.set('subcategories', {
+        ...subcategoriesByCategory,
+        [name]: [...subcategories, title],
+      });
+    }
+
+    setSelectedItem(null);
+    onChangeSubcategory(item, existing || title);
   };
 
   return (
@@ -133,6 +155,10 @@ export default function CategoryItem({
                   <BodyText style={styles.itemText}>
                     {capitalizeFirstLetter(item.title || '')}
                   </BodyText>
+
+                  {item.subcategory && (
+                    <BodyText style={styles.hint}>{item.subcategory}</BodyText>
+                  )}
                 </View>
 
                 <View
@@ -186,23 +212,38 @@ export default function CategoryItem({
                     </Pressable>
                   ))}
 
-                  <TextInput
-                    value={newCategory}
-                    onChangeText={setNewCategory}
-                    onSubmitEditing={() => addCategory(item)}
-                    style={styles.newCategory}
+                  <AddField
                     placeholder="New category"
-                    placeholderTextColor="#666F76"
-                    maxLength={20}
-                    returnKeyType="done"
+                    onAdd={(title) => addCategory(item, title)}
                   />
 
-                  <Pressable
-                    style={styles.addBtn}
-                    onPress={() => addCategory(item)}
-                  >
-                    <BodyText>Add</BodyText>
-                  </Pressable>
+                  <BodyText style={styles.hint}>
+                    Subcategory of {capitalizeFirstLetter(name)}
+                  </BodyText>
+
+                  <View style={styles.subcategories}>
+                    {subcategories.map((subcategory) => (
+                      <Pressable
+                        key={subcategory}
+                        style={[
+                          styles.subcategory,
+                          item.subcategory === subcategory && {
+                            backgroundColor: color,
+                          },
+                        ]}
+                        onPress={() => selectSubcategory(item, subcategory)}
+                      >
+                        <BodyText style={styles.itemText}>
+                          {subcategory}
+                        </BodyText>
+                      </Pressable>
+                    ))}
+                  </View>
+
+                  <AddField
+                    placeholder="New subcategory"
+                    onAdd={(title) => addSubcategory(item, title)}
+                  />
                 </View>
               )}
             </View>
@@ -253,19 +294,17 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 4,
   },
-  newCategory: {
-    flex: 1,
-    minWidth: '70%',
-    borderBottomWidth: 1,
-    borderBottomColor: '#343B42',
-    color: '#D0D5DD',
-    fontFamily: Fonts.Inter700,
+  subcategories: {
+    width: '100%',
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
   },
-  addBtn: {
-    backgroundColor: '#5AA4FE',
+  subcategory: {
+    backgroundColor: '#343B42',
     borderRadius: 8,
     paddingVertical: 8,
-    paddingHorizontal: 16,
+    paddingHorizontal: 12,
   },
   hint: {
     color: '#9BA2AA',
