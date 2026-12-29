@@ -54,6 +54,29 @@ const formatInvoiceDateAndTimeToDateObject = (
   return new Date(isoString);
 };
 
+// A receipt without products, such as a bank slip, gets one line with the total,
+// so that it can also have a category
+const getCategories = (data?: Invoice): CategoryGroup[] => {
+  const categories = data?.categories || [];
+
+  if (categories.some(({ items }) => items.length > 0) || !data?.total) {
+    return categories;
+  }
+
+  return [
+    {
+      name: Category.Other,
+      items: [
+        {
+          title: data.seller?.name || 'Receipt',
+          quantity: 1,
+          total_price: data.total,
+        },
+      ],
+    },
+  ];
+};
+
 // Puts the products that the user has agreed to always put in the same place
 const applyRememberedProducts = (categories: CategoryGroup[]) =>
   categories
@@ -101,7 +124,7 @@ export default function AddInvoicePage() {
     ...detectedPayload?.invoiceData,
 
     categories: applyRememberedProducts(
-      detectedPayload?.invoiceData.categories || [],
+      getCategories(detectedPayload?.invoiceData),
     ),
 
     seller: {
