@@ -3,13 +3,21 @@ import SavedItemPicker from '@/components/SavedItemPicker';
 import capitalizeFirstLetter from '@/helpers/capitalizeFirstLetter';
 import formatMonth from '@/helpers/formatMonth';
 import getInvoiceMonth from '@/helpers/getInvoiceMonth';
+import renameSubcategory from '@/helpers/renameSubcategory';
 import useInvoices from '@/hooks/useInvoices';
 import IconSize from '@/svg/enums/IconSize';
 import CaretIcon from '@/svg/icons/CaretIcon';
 import type { CategoryGroup, Item } from '@/types/Invoice';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import {
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+} from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 const NO_SUBCATEGORY = 'No subcategory';
@@ -29,6 +37,9 @@ export default function CategoryPage() {
 
   const [openSubcategory, setOpenSubcategory] = useState<string>();
   const [selected, setSelected] = useState<Item>();
+
+  // New name of the open subcategory while it is being renamed
+  const [newName, setNewName] = useState<string>();
 
   const items = invoices
     .filter((invoice) => getInvoiceMonth(invoice) === month)
@@ -51,6 +62,49 @@ export default function CategoryPage() {
     (a, b) => getSum(b[1]) - getSum(a[1]),
   );
 
+  const rename = () => {
+    const title = newName?.trim();
+
+    setNewName(undefined);
+
+    if (!title || !openSubcategory || title === openSubcategory) {
+      return;
+    }
+
+    // An existing name is used as it is already written
+    const to =
+      Object.keys(subcategories).find(
+        (subcategory) =>
+          subcategory !== openSubcategory &&
+          subcategory.toLowerCase() === title.toLowerCase(),
+      ) || title;
+
+    if (openSubcategory === NO_SUBCATEGORY) {
+      // Only the products on this page, others may be something else
+      const shown = subcategories[NO_SUBCATEGORY];
+
+      changeItems(
+        (item) => shown.includes(item),
+        name,
+        () => ({ subcategory: to }),
+      );
+    } else {
+      changeItems(
+        (item, category) =>
+          category === name && item.subcategory === openSubcategory,
+        name,
+        () => ({ subcategory: to }),
+      );
+    }
+
+    renameSubcategory(
+      name,
+      openSubcategory === NO_SUBCATEGORY ? undefined : openSubcategory,
+      to,
+    );
+    setOpenSubcategory(to);
+  };
+
   return (
     <View
       style={{
@@ -71,6 +125,7 @@ export default function CategoryPage() {
       </View>
 
       <ScrollView
+        keyboardShouldPersistTaps="handled"
         contentContainerStyle={{
           padding: 20,
           paddingTop: 0,
@@ -93,9 +148,10 @@ export default function CategoryPage() {
             <View key={subcategory} style={styles.group}>
               <Pressable
                 style={[styles.row, { paddingVertical: 14 }]}
-                onPress={() =>
-                  setOpenSubcategory(isOpen ? undefined : subcategory)
-                }
+                onPress={() => {
+                  setNewName(undefined);
+                  setOpenSubcategory(isOpen ? undefined : subcategory);
+                }}
               >
                 <Text style={[styles.text, { flex: 1 }]}>{subcategory}</Text>
                 <Text style={styles.text}>
@@ -108,10 +164,43 @@ export default function CategoryPage() {
                 />
               </Pressable>
 
-              {isOpen && (
-                <Text style={styles.hint}>
-                  Tap a product to change its name or category
-                </Text>
+              {isOpen && newName === undefined && (
+                <View style={styles.row}>
+                  <Text style={[styles.hint, { flex: 1 }]}>
+                    Tap a product to change its name or category
+                  </Text>
+
+                  <Pressable
+                    style={{ padding: 8 }}
+                    onPress={() =>
+                      setNewName(
+                        subcategory === NO_SUBCATEGORY ? '' : subcategory,
+                      )
+                    }
+                  >
+                    <Text style={styles.link}>Rename</Text>
+                  </Pressable>
+                </View>
+              )}
+
+              {isOpen && newName !== undefined && (
+                <View style={styles.row}>
+                  <TextInput
+                    value={newName}
+                    onChangeText={setNewName}
+                    onSubmitEditing={rename}
+                    style={styles.input}
+                    placeholder="Subcategory name"
+                    placeholderTextColor="#666F76"
+                    maxLength={20}
+                    returnKeyType="done"
+                    autoFocus
+                  />
+
+                  <Pressable style={{ padding: 8 }} onPress={rename}>
+                    <Text style={styles.link}>Save</Text>
+                  </Pressable>
+                </View>
               )}
 
               {isOpen &&
@@ -166,5 +255,15 @@ const styles = StyleSheet.create({
   },
   hint: {
     color: '#666F76',
+  },
+  link: {
+    color: '#0D6EFD',
+  },
+  input: {
+    flex: 1,
+    fontSize: 16,
+    color: '#1B2128',
+    borderBottomWidth: 1,
+    borderBottomColor: '#666F76',
   },
 });

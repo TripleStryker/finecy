@@ -1,15 +1,25 @@
 import HeadlineText from '@/components/HeadlineText';
+import PeriodPicker from '@/components/PeriodPicker';
+import formatPeriod from '@/helpers/formatPeriod';
 import getInvoiceDate from '@/helpers/getInvoiceDate';
+import getInvoiceMonth from '@/helpers/getInvoiceMonth';
 import getInvoiceTotal from '@/helpers/getInvoiceTotal';
 import useInvoices from '@/hooks/useInvoices';
 import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/providers/AuthProvider';
 import IconSize from '@/svg/enums/IconSize';
 import CaretIcon from '@/svg/icons/CaretIcon';
-import { router } from 'expo-router';
-import { useEffect } from 'react';
+import { router, useLocalSearchParams } from 'expo-router';
+import { useEffect, useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+
+// The current month in the format YYYY-MM
+const getThisMonth = () => {
+  const now = new Date();
+
+  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+};
 
 export default function DashboardPage() {
   const insets = useSafeAreaInsets();
@@ -17,6 +27,26 @@ export default function DashboardPage() {
   const { profile } = useAuth();
 
   const { invoices, loading } = useInvoices();
+
+  // Month (YYYY-MM) or whole year (YYYY)
+  const [period, setPeriod] = useState(getThisMonth);
+  const [pickerVisible, setPickerVisible] = useState(false);
+
+  // After saving, the month of the new receipt is shown
+  const { saved, month } = useLocalSearchParams<{
+    saved?: string;
+    month?: string;
+  }>();
+
+  useEffect(() => {
+    if (saved && month) {
+      setPeriod(month);
+    }
+  }, [saved, month]);
+
+  const periodInvoices = invoices.filter((invoice) =>
+    getInvoiceMonth(invoice).startsWith(period),
+  );
 
   useEffect(() => {
     if (!profile) {
@@ -28,7 +58,7 @@ export default function DashboardPage() {
     }
   }, [profile]);
 
-  const totalSpent = invoices.reduce(
+  const totalSpent = periodInvoices.reduce(
     (acc, invoice) => acc + getInvoiceTotal(invoice),
     0,
   );
@@ -44,17 +74,41 @@ export default function DashboardPage() {
     >
       <View style={{ padding: 20 }}>
         <HeadlineText>Dashboard</HeadlineText>
+
+        <Pressable
+          style={{
+            flexDirection: 'row',
+            alignItems: 'center',
+            alignSelf: 'flex-start',
+            gap: 8,
+
+            marginTop: 12,
+            paddingVertical: 8,
+            paddingHorizontal: 12,
+            borderRadius: 8,
+            backgroundColor: '#EAECF0',
+          }}
+          onPress={() => setPickerVisible(true)}
+        >
+          <Text style={{ fontSize: 16 }}>{formatPeriod(period)}</Text>
+          <CaretIcon size={IconSize.SM} color="#666F76" rotate={-90} />
+        </Pressable>
+
         <Text style={{ fontSize: 20, fontWeight: 'bold', marginTop: 12 }}>
           Total spent: {totalSpent.toFixed(2)}€
         </Text>
       </View>
 
       <ScrollView contentContainerStyle={{ padding: 20, paddingTop: 0 }}>
-        {!loading && invoices.length === 0 && (
-          <Text style={{ fontSize: 16 }}>No receipts yet</Text>
+        {!loading && periodInvoices.length === 0 && (
+          <Text style={{ fontSize: 16 }}>
+            {invoices.length === 0
+              ? 'No receipts yet'
+              : `No receipts in ${formatPeriod(period)}`}
+          </Text>
         )}
 
-        {invoices.map((invoice) => (
+        {periodInvoices.map((invoice) => (
           <Pressable
             key={invoice.id}
             style={{
@@ -90,6 +144,17 @@ export default function DashboardPage() {
           </Pressable>
         ))}
       </ScrollView>
+
+      {pickerVisible && (
+        <PeriodPicker
+          period={period}
+          onSelect={(value) => {
+            setPeriod(value);
+            setPickerVisible(false);
+          }}
+          onClose={() => setPickerVisible(false)}
+        />
+      )}
     </View>
   );
 }

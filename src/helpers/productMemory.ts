@@ -29,3 +29,18 @@ export const rememberProduct = (
     storage.set(STORAGE_KEY, { ...getAll(), [key]: product });
   }
 };
+
+export const renameRememberedSubcategory = (
+  category: string,
+  from: string | undefined,
+  to: string,
+) => {
+  const products = Object.entries(getAll()).map(([key, product]) => [
+    key,
+    product.category === category && product.subcategory === from
+      ? { ...product, subcategory: to }
+      : product,
+  ]);
+
+  storage.set(STORAGE_KEY, Object.fromEntries(products));
+};

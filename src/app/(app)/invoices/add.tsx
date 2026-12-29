@@ -306,7 +306,15 @@ export default function AddInvoicePage() {
             text1: 'Invoice saved successfully',
           });
 
-          router.replace('/(app)/(tabs)');
+          const month = String(dateTime.getMonth() + 1).padStart(2, '0');
+
+          router.replace({
+            pathname: '/(app)/(tabs)',
+            params: {
+              saved: Date.now(),
+              month: `${dateTime.getFullYear()}-${month}`,
+            },
+          });
         }
       });
   };
