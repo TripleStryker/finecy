@@ -3,6 +3,10 @@ import SavedItemPicker from '@/components/SavedItemPicker';
 import capitalizeFirstLetter from '@/helpers/capitalizeFirstLetter';
 import formatMonth from '@/helpers/formatMonth';
 import getInvoiceMonth from '@/helpers/getInvoiceMonth';
+import groupBySubcategory, {
+  getSum,
+  NO_SUBCATEGORY,
+} from '@/helpers/groupBySubcategory';
 import renameSubcategory from '@/helpers/renameSubcategory';
 import useInvoices from '@/hooks/useInvoices';
 import IconSize from '@/svg/enums/IconSize';
@@ -19,11 +23,6 @@ import {
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-
-const NO_SUBCATEGORY = 'No subcategory';
-
-const getSum = (items: Item[]) =>
-  items.reduce((acc, item) => acc + (item.total_price || 0), 0);
 
 export default function CategoryPage() {
   const insets = useSafeAreaInsets();
@@ -47,20 +46,7 @@ export default function CategoryPage() {
     .filter((category) => category.name === name)
     .flatMap((category) => category.items);
 
-  const subcategories = items.reduce(
-    (acc, item) => {
-      const subcategory = item.subcategory || NO_SUBCATEGORY;
-
-      acc[subcategory] = [...(acc[subcategory] || []), item];
-
-      return acc;
-    },
-    {} as Record<string, Item[]>,
-  );
-
-  const sorted = Object.entries(subcategories).sort(
-    (a, b) => getSum(b[1]) - getSum(a[1]),
-  );
+  const subcategories = groupBySubcategory(items);
 
   const rename = () => {
     const title = newName?.trim();
@@ -73,15 +59,15 @@ export default function CategoryPage() {
 
     // An existing name is used as it is already written
     const to =
-      Object.keys(subcategories).find(
-        (subcategory) =>
+      subcategories.find(
+        ([subcategory]) =>
           subcategory !== openSubcategory &&
           subcategory.toLowerCase() === title.toLowerCase(),
-      ) || title;
+      )?.[0] || title;
 
     if (openSubcategory === NO_SUBCATEGORY) {
       // Only the products on this page, others may be something else
-      const shown = subcategories[NO_SUBCATEGORY];
+      const shown = items.filter((item) => !item.subcategory);
 
       changeItems(
         (item) => shown.includes(item),
@@ -141,7 +127,7 @@ export default function CategoryPage() {
           <Text style={styles.text}>No products</Text>
         )}
 
-        {sorted.map(([subcategory, subcategoryItems]) => {
+        {subcategories.map(([subcategory, subcategoryItems]) => {
           const isOpen = openSubcategory === subcategory;
 
           return (

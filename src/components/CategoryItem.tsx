@@ -8,6 +8,7 @@ import type { CategoryGroup, Item } from '@/types/Invoice';
 import CategoryIconMap from '@/constants/CategoryIconMap';
 import Fonts from '@/constants/Fonts';
 import capitalizeFirstLetter from '@/helpers/capitalizeFirstLetter';
+import groupBySubcategory, { getSum } from '@/helpers/groupBySubcategory';
 import CategoryColorMap, {
   CustomCategoryColor,
 } from '@/constants/CategoryColorMap';
@@ -22,6 +23,8 @@ export default function CategoryItem({
   onSelectItem,
 }: CategoryItemProps) {
   const [isOpen, setIsOpen] = useState(true);
+
+  const hasSubcategories = items.some((item) => item.subcategory);
 
   const color = CategoryColorMap[name] || CustomCategoryColor;
 
@@ -81,43 +84,54 @@ export default function CategoryItem({
             paddingBottom: 16,
           }}
         >
-          {items.map((item, index) => (
-            <Pressable
-              key={index}
-              style={styles.item}
-              onPress={() => onSelectItem(item)}
-            >
-              <View style={{ flex: 1 }}>
-                <BodyText style={styles.itemText}>
-                  {capitalizeFirstLetter(item.title || '')}
-                </BodyText>
+          {groupBySubcategory(items).map(([subcategory, subcategoryItems]) => (
+            <View key={subcategory} style={{ gap: 8 }}>
+              {hasSubcategories && (
+                <View style={styles.subcategory}>
+                  <BodyText style={[styles.subcategoryText, { flex: 1 }]}>
+                    {subcategory}
+                  </BodyText>
+                  <BodyText style={styles.subcategoryText}>
+                    {getSum(subcategoryItems).toFixed(2)}€
+                  </BodyText>
+                </View>
+              )}
 
-                {item.subcategory && (
-                  <BodyText style={styles.hint}>{item.subcategory}</BodyText>
-                )}
-              </View>
+              {subcategoryItems.map((item, index) => (
+                <Pressable
+                  key={index}
+                  style={styles.item}
+                  onPress={() => onSelectItem(item)}
+                >
+                  <BodyText style={[styles.itemText, { flex: 1 }]}>
+                    {capitalizeFirstLetter(item.title || '')}
+                  </BodyText>
 
-              <View
-                style={{
-                  minWidth: 30,
-                  alignItems: 'flex-end',
-                }}
-              >
-                <BodyText style={styles.itemText}>
-                  {item.quantity}
-                  {item.unit_type}
-                </BodyText>
-              </View>
+                  <View
+                    style={{
+                      minWidth: 30,
+                      alignItems: 'flex-end',
+                    }}
+                  >
+                    <BodyText style={styles.itemText}>
+                      {item.quantity}
+                      {item.unit_type}
+                    </BodyText>
+                  </View>
 
-              <View
-                style={{
-                  width: 60,
-                  alignItems: 'flex-end',
-                }}
-              >
-                <BodyText style={styles.itemText}>{item.total_price}€</BodyText>
-              </View>
-            </Pressable>
+                  <View
+                    style={{
+                      width: 60,
+                      alignItems: 'flex-end',
+                    }}
+                  >
+                    <BodyText style={styles.itemText}>
+                      {(item.total_price || 0).toFixed(2)}€
+                    </BodyText>
+                  </View>
+                </Pressable>
+              ))}
+            </View>
           ))}
         </View>
       )}
@@ -153,9 +167,16 @@ const styles = StyleSheet.create({
     paddingVertical: 12,
     paddingHorizontal: 16,
   },
-  hint: {
+  subcategory: {
+    flexDirection: 'row',
+    gap: 8,
+
+    paddingTop: 8,
+    paddingHorizontal: 16,
+  },
+  subcategoryText: {
     color: '#9BA2AA',
-    fontSize: 12,
+    fontFamily: Fonts.Inter700,
   },
   itemText: {
     color: '#D0D5DD',
