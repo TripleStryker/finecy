@@ -42,6 +42,8 @@ export default function AuthProvider({ children }: PropsWithChildren) {
           if (data) {
             setProfile(data);
           }
+        } else {
+          setProfile(null);
         }
 
         setSession(session);
