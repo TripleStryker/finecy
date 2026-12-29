@@ -456,7 +456,7 @@ export default function AddInvoicePage() {
               paddingBottom: 8,
             }}
           >
-            Tap a product to change its name or category
+            Tap the shop name or a product to change it
           </BodyText>
 
           {invoice.categories?.map((category) => (

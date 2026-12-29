@@ -90,5 +90,34 @@ export default function useInvoices() {
     });
   };
 
-  return { invoices, loading, changeItems };
+  // Changes the shop name of a saved receipt
+  const changeName = async (invoice: Tables<'invoices'>, name: string) => {
+    const setName = (name: string | null) =>
+      setInvoices((prev) =>
+        prev.map((i) => (i.id === invoice.id ? { ...i, name } : i)),
+      );
+
+    setName(name);
+
+    // Without the select a blocked change would not return an error
+    const { error } = await supabase
+      .from('invoices')
+      .update({ name })
+      .eq('id', invoice.id)
+      .select('id')
+      .single();
+
+    if (error) {
+      console.error('Error changing name', error);
+      setName(invoice.name);
+
+      Toast.show({
+        type: 'error',
+        text1: 'Name was not changed',
+        text2: error.message,
+      });
+    }
+  };
+
+  return { invoices, loading, changeItems, changeName };
 }

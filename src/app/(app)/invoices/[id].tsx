@@ -11,8 +11,16 @@ import CloseIcon from '@/svg/icons/CloseIcon';
 import type { CategoryGroup, Item } from '@/types/Invoice';
 import { router, useLocalSearchParams } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { useState } from 'react';
-import { Alert, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { useEffect, useState } from 'react';
+import {
+  Alert,
+  Keyboard,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  TextInput,
+  View,
+} from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Toast } from 'toastify-react-native';
 
@@ -21,11 +29,33 @@ export default function InvoicePage() {
 
   const { id } = useLocalSearchParams<{ id: string }>();
 
-  const { invoices, changeItems } = useInvoices();
+  const { invoices, changeItems, changeName } = useInvoices();
 
   const [selected, setSelected] = useState<{ item: Item; category: string }>();
 
   const invoice = invoices.find((i) => String(i.id) === id);
+
+  const [name, setName] = useState<string>();
+
+  // Hiding the keyboard with the back button does not end the editing itself
+  useEffect(() => {
+    const listener = Keyboard.addListener('keyboardDidHide', Keyboard.dismiss);
+
+    return () => listener.remove();
+  }, []);
+
+  const saveName = async () => {
+    const newName = name?.trim();
+
+    setName(undefined);
+
+    if (invoice && newName && newName !== invoice.name) {
+      await changeName(invoice, newName);
+    }
+  };
+
+  // The Dashboard loads the receipts again, so the name has to be saved first
+  const close = () => saveName().then(() => router.back());
 
   const deleteInvoice = () => {
     // Without the select a blocked delete would not return an error
@@ -76,7 +106,7 @@ export default function InvoicePage() {
       <StatusBar style="light" />
 
       <View style={styles.header}>
-        <Pressable style={{ padding: 4 }} onPress={() => router.back()}>
+        <Pressable style={{ padding: 4 }} onPress={close}>
           <CloseIcon size={IconSize.MD} />
         </Pressable>
 
@@ -91,7 +121,16 @@ export default function InvoicePage() {
         >
           <View style={styles.info}>
             <View style={{ flex: 1 }}>
-              <BodyText style={styles.title}>{invoice.name}</BodyText>
+              <TextInput
+                value={name ?? invoice.name ?? ''}
+                onChangeText={setName}
+                onBlur={saveName}
+                multiline
+                submitBehavior="blurAndSubmit"
+                style={[styles.title, { padding: 0 }]}
+                placeholder="Shop name"
+                placeholderTextColor="#666F76"
+              />
               <BodyText style={styles.hint}>{getInvoiceDate(invoice)}</BodyText>
               {invoice.note && (
                 <BodyText style={styles.hint}>{invoice.note}</BodyText>
@@ -104,7 +143,7 @@ export default function InvoicePage() {
           </View>
 
           <BodyText style={[styles.hint, { padding: 24, paddingBottom: 8 }]}>
-            Tap a product to change its name or category
+            Tap the shop name or a product to change it
           </BodyText>
 
           {(invoice.categories as CategoryGroup[]).map((category) => (
