@@ -77,7 +77,12 @@ export default function SignInPage() {
         </View>
 
         <View style={{ width: '100%', marginBottom: 75 }}>
-          <Button text="Log in" textColor="white" color="#5AA4FE" />
+          <Button
+            text="Log in"
+            onPress={() => router.push('/auth/log-in')}
+            textColor="white"
+            color="#5AA4FE"
+          />
 
           <Button
             style={{ marginTop: 10 }}
@@ -94,6 +99,7 @@ export default function SignInPage() {
           <Button
             style={{ marginTop: 10 }}
             text="Sign up"
+            onPress={() => router.push('/auth/sign-up')}
             textColor="white"
             color="#1B2128"
             borderColor="#5AA4FE"
