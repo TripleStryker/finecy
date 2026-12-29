@@ -8,7 +8,7 @@ import EurCurrencyIcon from '@/svg/icons/EurCurrencyIcon';
 import NoteIcon from '@/svg/icons/NoteIcon';
 import BodyText from '@/components/BodyText';
 import { router } from 'expo-router';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   View,
   Text,
@@ -24,13 +24,15 @@ import { StatusBar } from 'expo-status-bar';
 import DateTimePicker, { useDefaultStyles } from 'react-native-ui-datepicker';
 import { Toast } from 'toastify-react-native';
 import type Invoice from '@/types/Invoice';
-import type { Item } from '@/types/Invoice';
+import type { CategoryGroup, Item } from '@/types/Invoice';
 import Category from '@/enums/Category';
 import type InvoiceInfoExtractorPayload from '@/types/InvoiceInfoExtractorPayload';
 import CategoryItem from '@/components/CategoryItem';
 import CategoryPicker from '@/components/CategoryPicker';
 import Fonts from '@/constants/Fonts';
+import capitalizeFirstLetter from '@/helpers/capitalizeFirstLetter';
 import moveItem from '@/helpers/moveItem';
+import { getRememberedProduct, rememberProduct } from '@/helpers/productMemory';
 
 type Transaction = Invoice & {
   name?: string;
@@ -52,6 +54,42 @@ const formatInvoiceDateAndTimeToDateObject = (
   return new Date(isoString);
 };
 
+// Puts the products that the user has agreed to always put in the same place
+const applyRememberedProducts = (categories: CategoryGroup[]) =>
+  categories
+    .flatMap((category) => category.items)
+    .reduce((acc, item) => {
+      const remembered = getRememberedProduct(item.title);
+
+      return remembered?.always
+        ? moveItem(acc, item, remembered.category, {
+            subcategory: remembered.subcategory,
+          })
+        : acc;
+    }, categories);
+
+// Products that the AI could not place or that the user has placed elsewhere before
+const getQuestions = (categories: CategoryGroup[]) => {
+  const customCategories =
+    storage.getObject<string[]>('customCategories') || [];
+
+  return categories.flatMap(({ name, items }) =>
+    items.filter((item) => {
+      const remembered = getRememberedProduct(item.title);
+
+      if (remembered) {
+        return (
+          !remembered.always &&
+          (remembered.category !== name ||
+            remembered.subcategory !== item.subcategory)
+        );
+      }
+
+      return !item.subcategory && !customCategories.includes(name);
+    }),
+  );
+};
+
 export default function AddInvoicePage() {
   const insets = useSafeAreaInsets();
 
@@ -61,6 +99,10 @@ export default function AddInvoicePage() {
 
   const [invoice, setInvoice] = useState<Transaction>({
     ...detectedPayload?.invoiceData,
+
+    categories: applyRememberedProducts(
+      detectedPayload?.invoiceData.categories || [],
+    ),
 
     seller: {
       ...detectedPayload?.invoiceData.seller,
@@ -104,6 +146,70 @@ export default function AddInvoicePage() {
       categories: moveItem(prev.categories || [], item, to, changes),
     }));
 
+  const [questions, setQuestions] = useState(() =>
+    getQuestions(invoice.categories || []),
+  );
+
+  const closePicker = () => {
+    setQuestions((prev) => prev.filter((item) => item !== selected?.item));
+    setSelected(undefined);
+  };
+
+  // Asks about the unclear products one by one
+  useEffect(() => {
+    const [item] = questions;
+
+    if (!item) {
+      return;
+    }
+
+    const next = () => setQuestions((prev) => prev.slice(1));
+
+    const category = invoice.categories?.find(({ items }) =>
+      items.includes(item),
+    )?.name;
+
+    if (!category) {
+      next();
+      return;
+    }
+
+    const remembered = getRememberedProduct(item.title);
+
+    if (!remembered) {
+      setSelected({ item, category });
+      return;
+    }
+
+    const place = [
+      capitalizeFirstLetter(remembered.category),
+      remembered.subcategory,
+    ]
+      .filter(Boolean)
+      .join(' > ');
+
+    Alert.alert(
+      `Always put "${item.title}" in ${place}?`,
+      'You put this product there last time.',
+      [
+        { text: 'No', onPress: () => setSelected({ item, category }) },
+        {
+          text: 'Always',
+          onPress: () => {
+            rememberProduct(item.title, { ...remembered, always: true });
+            changeCategory(item, remembered.category, {
+              subcategory: remembered.subcategory,
+            });
+            next();
+          },
+        },
+      ],
+      { cancelable: false },
+    );
+    // Only a new question should open the next window
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [questions]);
+
   // Changes all products of a deleted or moved category
   const changeItems = (
     name: string,
@@ -119,7 +225,7 @@ export default function AddInvoicePage() {
     items.forEach(change);
 
     if (selected && items.includes(selected.item)) {
-      setSelected(undefined);
+      closePicker();
     }
   };
 
@@ -389,9 +495,18 @@ export default function AddInvoicePage() {
         <CategoryPicker
           item={selected.item}
           current={selected.category}
+          isQuestion={questions.includes(selected.item)}
           onSelect={(category, changes) => {
+            // Remembered for the next receipt with the same product
+            if ('subcategory' in changes) {
+              rememberProduct(selected.item.title, {
+                category,
+                subcategory: changes.subcategory,
+              });
+            }
+
             changeCategory(selected.item, category, changes);
-            setSelected(undefined);
+            closePicker();
           }}
           onDelete={(name, subcategory) =>
             changeItems(name, subcategory, (item) =>
@@ -407,7 +522,7 @@ export default function AddInvoicePage() {
               }),
             )
           }
-          onClose={() => setSelected(undefined)}
+          onClose={closePicker}
         />
       )}
 

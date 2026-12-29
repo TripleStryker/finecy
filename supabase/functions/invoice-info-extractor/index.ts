@@ -89,7 +89,7 @@ const getSubcategoriesPrompt = (own?: OwnCategories) => {
 
   let text = ` Every item must have a "subcategory" with one name from these lists, grouped by category: ${JSON.stringify(defaultSubcategories)}. \
 Choose the subcategory that describes the product, for example petrol is Fuel, washing powder is Cleaning products and pet food is Pets, and use the category that contains it. \
-If nothing fits, use "none" as the subcategory. Never omit "subcategory".`;
+If nothing fits or you cannot tell from the title what the product is, do not guess, use "none" as the subcategory. Never omit "subcategory".`;
 
   if (Object.keys(ownSubcategories).length > 0) {
     text += ` The user has added these subcategories: ${JSON.stringify(ownSubcategories)}. \

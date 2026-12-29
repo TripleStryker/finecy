@@ -27,6 +27,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 type CategoryPickerProps = {
   item: Item;
   current: string;
+  isQuestion?: boolean;
   onSelect: (category: string, changes: Partial<Item>) => void;
   onDelete: (category: string, subcategory?: string) => void;
   onMove: (to: string, category: string, subcategory?: string) => void;
@@ -39,6 +40,7 @@ const findByName = (names: string[], title: string) =>
 export default function CategoryPicker({
   item,
   current,
+  isQuestion,
   onSelect,
   onDelete,
   onMove,
@@ -236,7 +238,9 @@ export default function CategoryPicker({
           {!moving && (
             <>
               <BodyText style={[styles.hint, { marginBottom: 8 }]}>
-                Choose a category
+                {isQuestion
+                  ? 'The app was not sure where this product goes. Choose a category or close the list to skip.'
+                  : 'Choose a category'}
               </BodyText>
               <AddField placeholder="New category" onAdd={addCategory} />
             </>
